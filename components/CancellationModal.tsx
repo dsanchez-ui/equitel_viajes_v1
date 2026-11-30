@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 
 interface CancellationModalProps {
     isOpen: boolean;
@@ -8,6 +9,8 @@ interface CancellationModalProps {
 }
 
 export const CancellationModal: React.FC<CancellationModalProps> = ({ isOpen, requestId, onClose, onSubmit }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+    useWorkTask(isOpen ? 'anular_solicitud' : null, requestId);
     const [reason, setReason] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 

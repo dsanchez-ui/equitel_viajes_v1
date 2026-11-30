@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { PassportStatus } from '../types';
 import { gasService } from '../services/gasService';
 
@@ -24,6 +25,8 @@ const readFileAsBase64 = (f: File): Promise<string> => new Promise((resolve, rej
 export const PassportUploadModal: React.FC<PassportUploadModalProps> = ({
   cedula, nombre, isReplace, requestContext, onClose, onSuccess
 }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('subir_soportes');
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

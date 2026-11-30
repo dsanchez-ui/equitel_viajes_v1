@@ -49,6 +49,8 @@ Directorio de todas las personas que pueden usar el portal. Cada fila es una per
 - PIN (automático — no se edita a mano)
 - `Unidad de negocio` (#A133, al final): la unidad a la que **pertenece** la persona, escrita como en «CDS vs UDEN» (p. ej. `POTENCIA (GDM - P&M)`). El formulario la toma para el primer pasajero y decide con ella si un centro de costos es de otra unidad. Vacía = el formulario le pregunta a la persona la primera vez que es el primer pasajero y la guarda aquí (nunca cambia una escrita). La llena también el **menú 17**. Se ve y se corrige en **Gestionar Usuarios** (pestaña Usuarios, o Ed. Masiva para varias personas) o en el panel móvil, eligiéndola de la lista (#A135); a mano también se puede, escribiéndola igual que en «CDS vs UDEN» (el menú 17 avisa si alguna está mal escrita).
 
+- `Nivel` (#A138, al final): `OPERATIVO` o `DIRECTIVO` (directivo = gerente, director o jefe de unidad), como en el formato del informe de logros. Separa las horas de cada nivel en la medición del uso. Lo propone el **menú 19** y se cambia en **Gestionar Usuarios** (campo *Nivel*, filtro «Sin nivel» y Ed. Masiva). Vacío = la persona sale «sin nivel» en la medición.
+
 **Tip:** puedes convertir esta hoja a una **tabla de Google Sheets** (menú Formato → Convertir a tabla) para tener filtros por columna, formato bonito, y poder referenciar columnas por nombre en otras fórmulas. No afecta el portal.
 
 **Lo que NO debes hacer:**
@@ -155,6 +157,14 @@ nada de la plataforma depende de ellas.
 La crea la app (#A100) la primera vez que alguien toca **«Entendido»** en la ventana que explica cómo funcionan ahora las solicitudes (se muestra a cada solicitante, sin fecha de fin, hasta que lo acepta). Una fila por persona y aviso: `FECHA`, `CORREO` y `AVISO`. Es la constancia de que cada uno lo leyó. No la edites; si se borra una fila, a esa persona le vuelve a salir la ventana.
 
 Desde el 20-oct también guarda, con el aviso `cambios-de-viaje-2026-10` (#A103), quién leyó la explicación de «Cambiar mi viaje», que sale la primera vez que el viajero toca el botón de cambio.
+
+### MEDICION TAREAS, REGISTRO USO y REGISTRO PROCESOS (#A138)
+
+La **medición del uso** (desde el 30-nov-2026) deja tres hojas. Las crea el **menú 19** (y el sistema, la primera vez que las necesita):
+
+- **MEDICION TAREAS** (visible): el catálogo. Una fila por tarea (crear una solicitud, cargar opciones, aprobar…) con su rol, dónde se hace y los **minutos de antes** de la plataforma: el número, la fuente (`CRONOMETRADO` sobre 10 casos o más, `DECLARADO` por la persona, `ESTIMADO` o `SIN DATO`) y de dónde salen (quién, con su rol, y la fecha). También los minutos que la tarea sigue tomando fuera de la plataforma (Aviatur, la aerolínea). **Esta sí se edita:** cuando alguien cronometre una tarea, se escribe aquí. Una tarea sin minutos de antes no da horas liberadas (sale vacía a propósito). No borres ni cambies la columna `TAREA`.
+- **REGISTRO USO** (oculta): una fila por envío de la app o del dashboard de costos: fecha, correo, nivel, rol, tipo, tarea, solicitud, **segundos activos** y veces (descargas o datos que el formulario no dejó pasar). Solo cuenta con la pestaña a la vista y actividad en el último minuto, y a nadie hasta que toca «Entendido» en el aviso de medición (constancia en CONSTANCIA AVISOS, aviso `medicion-uso-2026-12`). **No editar.**
+- **REGISTRO PROCESOS** (oculta): una fila por corrida de cada activador que hizo algo o falló: recordatorios, aprobaciones por la política, respaldo diario y limpieza semanal, con los casos, los segundos y los errores. **No editar.**
 
 ### CAMBIOS RESPONSABLES (oculta)
 
@@ -452,6 +462,16 @@ Antes de escribir, muestra cuántas propone por cada camino y cuántas quedan va
 ### 18. Responsables de cada unidad (centros de costos de otra unidad)
 
 Crea la tabla `RESPONSABLE UNIDAD` en MISC si no existe (con los líderes del dashboard de costos) y la revisa: quién aprueba por cada unidad, qué unidades no tienen a nadie (no reciben viajes de otras unidades) y qué filas tienen errores (unidad mal escrita, correo inválido o que no está en USUARIOS). No cambia nada si la tabla ya existe. Ver [Responsables de cada unidad](#responsables-de-cada-unidad-a133).
+
+### 19. Medición del uso: catálogo de tareas y nivel de cada persona
+
+Crea el catálogo `MEDICION TAREAS` (o le agrega las tareas nuevas al final, sin tocar lo escrito) y las dos hojas ocultas de registro (#A138). Después **propone el nivel** de quien no lo tiene en la columna `Nivel` de USUARIOS:
+
+- **DIRECTIVO:** Gerencia General, Dirección de Cadena de Suministro, quien aprueba la política (CFO), los responsables de unidad y quienes tienen acceso al dashboard de costos (tablas de MISC).
+- **OPERATIVO:** quien no aprueba los viajes de nadie.
+- **Sin proponer:** los jefes directos que no están en esas listas. El menú dice quiénes son (con cuántas personas aprueban): su nivel se elige en Gestionar Usuarios (filtro «Sin nivel»).
+
+Antes de escribir **pregunta**, y **nunca cambia un nivel escrito**. Se puede correr cuantas veces se quiera.
 
 ### Modo activo: ⚡ USUARIOS (o 📋 INTEGRANTES legacy)
 

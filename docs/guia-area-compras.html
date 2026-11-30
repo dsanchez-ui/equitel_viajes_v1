@@ -397,6 +397,15 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li><strong>Quién responde por cada unidad:</strong> la tabla <code>RESPONSABLE UNIDAD</code> de MISC (<strong>menú 18</strong>). <strong>Una unidad sin responsable no aparece</strong> entre los centros de costos de otras unidades, y si alguien intenta cargarle un viaje, la solicitud no se crea y le dice por qué. Un cambio de un viaje que ya estaba cargado allá sí pasa (marcado, sin el voto extra).</li>
 </ul>
 <p>Si un viajero dice que su unidad está mal, se corrige en la columna <code>Unidad de negocio</code> de USUARIOS; las solicitudes nuevas ya salen con la correcta.</p>
+<h3>3.17 Medición del uso (#A138)</h3>
+<p>Desde el 30-nov-2026 (pedido de David) la plataforma mide <strong>cuánto tiempo toma cada tarea</strong>, para que los informes de ahorro salgan de datos medidos y no de lo que cada uno recuerda:</p>
+<ul>
+<li>La primera vez que alguien entra (también usted) sale el aviso <strong>«Medimos cuánto tiempo ahorra la plataforma»</strong>. Hasta que toca <strong>Entendido</strong>, no se mide nada de esa persona. La constancia queda en la hoja CONSTANCIA AVISOS.</li>
+<li>Cada pantalla es una tarea: el panel, el detalle de una solicitud, <em>Cargar opciones</em>, <em>Confirmar costos</em>, <em>Registrar reserva</em>, <em>Revisar cambio</em>, <em>Métricas</em>… Cuenta <strong>solo con la pestaña a la vista y si hubo actividad en el último minuto</strong>; si hay una ventana encima del detalle, el tiempo es de la ventana. No se guarda lo que se escribe ni lo que se ve.</li>
+<li>También cuenta, sin el dato, cuántas veces el formulario <strong>no dejó pasar</strong> algo mal escrito (una OT, una fecha, una ciudad, un costo con decimales): son errores evitados.</li>
+<li>El tiempo fuera de la plataforma (Aviatur, la página de la aerolínea, correos, llamadas) no se puede medir: queda declarado en el catálogo <code>MEDICION TAREAS</code>.</li>
+<li>Los informes van <strong>por nivel y rol</strong>. El detalle por persona lo ven solo Yurani Prieto, Diego Caballero y David Sánchez. El detalle se guarda 13 meses.</li>
+</ul>
 <hr>
 <h2>4. Capacidades exclusivas de SUPERADMIN</h2>
 <p>Los <strong>superadmins</strong> (configurados en <code>SUPER_ADMIN_EMAILS</code>) tienen capacidades adicionales que un analista normal no tiene. <strong>Saltar la etapa de aprobación ya no es una de ellas</strong> (#A77): solo Yurani Prieto y David Sánchez, ver 5.9.</p>
@@ -462,7 +471,7 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 </tr>
 <tr>
 <td><strong>Ed. Masiva</strong></td>
-<td>Cambios masivos: asignar/agregar aprobador, cambiar empresa/sede/CC o unidad de negocio a un grupo filtrado de usuarios (filtro «Sin unidad» para los que no la tienen).</td>
+<td>Cambios masivos: asignar/agregar aprobador, cambiar empresa/sede/CC, unidad de negocio o nivel a un grupo filtrado de usuarios (filtros «Sin unidad» y «Sin nivel» para los que no los tienen).</td>
 </tr>
 <tr>
 <td><strong>Duplicados</strong></td>
@@ -484,6 +493,9 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 </li>
 <li>
 <p><strong>Confirmación visual tras crear</strong> — Después de guardar un usuario nuevo, el listado se refresca automáticamente, hace scroll hasta la fila del nuevo usuario y la resalta con un fondo amarillo durante 3 segundos. Te indica visualmente que quedó registrado.</p>
+</li>
+<li>
+<p><strong>Nivel</strong> (#A138) — Operativo o Directivo (gerente, director o jefe de unidad), para separar las horas de cada nivel en la medición del uso. Al editar solo se guarda si lo cambias. El <strong>menú 19</strong> lo propone para quien no lo tiene.</p>
 </li>
 <li>
 <p><strong>Unidad de negocio</strong> (#A135) — Lista con las unidades de «CDS vs UDEN». Al editar solo se guarda si la cambias; si la escrita en la hoja no es una de la lista, el formulario lo avisa en rojo. Vacía, el portal se la pregunta a la persona la primera vez que es primer pasajero.</p>

@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { TravelRequest, RequestStatus, Integrant, APPROVER_ROLE_LABELS } from '../types';
 import { webAppPageUrl } from '../constants';
 import { OptionUploadModal } from './OptionUploadModal';
@@ -113,6 +114,8 @@ const _normalizeForSearch = (s: string): string =>
     .trim();
 
 const AdminDashboardImpl: React.FC<AdminDashboardProps> = ({ requests, integrantes, onRefresh, isLoading, onViewRequest, canSkipApproval }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('panel_compras');
   const [filter, setFilter] = useState<string>('ALL');
   const [showOnlyPriority, setShowOnlyPriority] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);

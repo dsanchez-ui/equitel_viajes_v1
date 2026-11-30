@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { TravelRequest, RequestStatus } from '../types';
 import { gasService } from '../services/gasService';
 import { CancellationModal } from './CancellationModal';
@@ -30,6 +31,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   onRefresh,
   onChangeTrip
 }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('panel_solicitante');
   const [cancelRequest, setCancelRequest] = useState<TravelRequest | null>(null);
   const [dialog, setDialog] = useState<{ isOpen: boolean; title: string; message: string; type: 'ALERT' | 'SUCCESS'; onConfirm: () => void }>({ isOpen: false, title: '', message: '', type: 'ALERT', onConfirm: () => {} });
   const [page, setPage] = useState<number>(1);

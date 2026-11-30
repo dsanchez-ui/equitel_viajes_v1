@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { ApprovalStep, MyApprovalItem, MyApprovalsResponse } from '../types';
 import { gasService } from '../services/gasService';
 import { formatCop } from '../utils/money';
@@ -224,6 +225,8 @@ interface PanelProps {
  * decide el servidor: qué solicitudes ve y con qué rol vota.
  */
 export const MyApprovalsPanel: React.FC<PanelProps> = ({ onBack, onCountChange }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('mis_aprobaciones');
   const [data, setData] = useState<MyApprovalsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

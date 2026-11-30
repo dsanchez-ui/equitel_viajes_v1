@@ -748,6 +748,15 @@
           </select>
           <div id="help_unidad" class="help-text">A la que pertenece la persona (como en «CDS vs UDEN»). Si un viaje suyo se carga a un centro de costos de otra unidad, lo aprueba también el responsable de esa unidad.</div>
         </div>
+        <div class="field">
+          <label for="f_nivel">Nivel</label>
+          <select id="f_nivel">
+            <option value="">— Sin nivel —</option>
+            <option value="OPERATIVO">Operativo</option>
+            <option value="DIRECTIVO">Directivo</option>
+          </select>
+          <div id="help_nivel" class="help-text">Para los indicadores del uso de la plataforma: directivo = gerente, director o jefe de unidad.</div>
+        </div>
 
         <div class="field">
           <label>Aprobadores</label>
@@ -892,11 +901,12 @@
       <h3 style="margin-top:0;">1. Seleccionar usuarios</h3>
 
       <div class="field" style="margin-bottom:8px;">
-        <div style="display:flex;gap:4px;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button class="bulk-filter-btn active" data-mode="noApprover">Sin aprob.</button>
           <button class="bulk-filter-btn" data-mode="byApprover">Por aprob.</button>
           <button class="bulk-filter-btn" data-mode="search">Búsqueda</button>
           <button class="bulk-filter-btn" data-mode="noUnit">Sin unidad</button>
+          <button class="bulk-filter-btn" data-mode="noLevel">Sin nivel</button>
         </div>
       </div>
 
@@ -954,6 +964,7 @@
             <option value="sede">Cambiar sede</option>
             <option value="centroCosto">Cambiar centro de costo</option>
             <option value="unidadNegocio">Cambiar unidad de negocio</option>
+            <option value="nivel">Cambiar nivel (operativo o directivo)</option>
           </select>
         </div>
 
@@ -999,6 +1010,7 @@
     // Unidad de negocio de cada persona y responsables de cada unidad (#A135)
     var unidades = [];
     var unidadDirty = false;
+    var nivelDirty = false;     // #A138: el nivel solo se envía al editar si se cambió
     var unitsData = null;      // lo que devuelve usuarios_getResponsables
     var unitEditing = null;    // { unit, emails: [] } mientras se cambia una unidad
     var catalogsLoaded = false;
@@ -1129,6 +1141,7 @@
       document.getElementById('f_celular').addEventListener('input', function() { celularDirty = true; });
       // Y con la unidad de negocio (#A135).
       document.getElementById('f_unidad').addEventListener('change', function() { unidadDirty = true; });
+      document.getElementById('f_nivel').addEventListener('change', function() { nivelDirty = true; }); // #A138
       // Unidades (#A135)
       document.getElementById('unitSearch').addEventListener('input', renderUnits);
       document.getElementById('btnRefreshUnits').addEventListener('click', loadUnits);
@@ -1457,6 +1470,7 @@
       prepareFechaNacField(u.fechaNacimiento, false);
       prepareCelularField(u.celular);
       prepareUnidadField(u.unidadNegocio);
+      prepareNivelField(u.nivel);
       // En el celular la lista no trae fechas de nacimiento ni celulares (#A135): se piden para esta persona.
       if (IS_MOBILE) loadUserDetail(u.cedula);
 
@@ -1599,6 +1613,13 @@
 
     // Unidad de negocio (#A135). Al editar solo se envía si se cambió: una unidad mal escrita en la hoja no se
     // borra por guardar otro dato. Si no es una de «CDS vs UDEN», se avisa para corregirla.
+    // Nivel (#A138): OPERATIVO o DIRECTIVO. Al editar solo se envía si se cambió.
+    function prepareNivelField(storedValue) {
+      var v = String(storedValue || '').toUpperCase();
+      document.getElementById('f_nivel').value = (v === 'OPERATIVO' || v === 'DIRECTIVO') ? v : '';
+      nivelDirty = false;
+    }
+
     function prepareUnidadField(storedValue) {
       var sel = document.getElementById('f_unidad');
       var help = document.getElementById('help_unidad');
@@ -1664,6 +1685,7 @@
       prepareFechaNacField('', true);
       prepareCelularField('');
       prepareUnidadField('');
+      prepareNivelField('');
       document.getElementById('f_empresa').value = '';
       document.getElementById('f_sede').value = '';
       // Limpiar alertas de duplicados y desbloquear botón Guardar
@@ -1758,6 +1780,9 @@
       // Unidad de negocio (#A135): al crear, si se eligió; al editar, solo si se cambió (vacía = sin unidad).
       var unidadRaw = document.getElementById('f_unidad').value;
       if (currentEditing ? unidadDirty : !!unidadRaw) data.unidadNegocio = unidadRaw;
+      // Nivel (#A138): misma regla.
+      var nivelRaw = document.getElementById('f_nivel').value;
+      if (currentEditing ? nivelDirty : !!nivelRaw) data.nivel = nivelRaw;
 
       // Auto-completar cédula+correo desde catálogo si están vacíos
       if (data.nombre) {
@@ -2548,6 +2573,9 @@
         bulkFilteredList = allUsers.filter(function(u) {
           return !u.cedulasAprobadores || !u.cedulasAprobadores.trim();
         });
+      } else if (bulkFilterMode === 'noLevel') {
+        // #A138: sin nivel (operativo o directivo)
+        bulkFilteredList = allUsers.filter(function(u) { return !u.nivel; });
       } else if (bulkFilterMode === 'noUnit') {
         // #A135: sin unidad de negocio, o con una que no es de «CDS vs UDEN»
         bulkFilteredList = allUsers.filter(function(u) {
@@ -2580,6 +2608,7 @@
       if (bulkFilteredList.length === 0) {
         var msg = bulkFilterMode === 'noApprover' ? 'Todos los usuarios tienen aprobador asignado.'
           : bulkFilterMode === 'noUnit' ? 'Todos los usuarios tienen unidad de negocio.'
+          : bulkFilterMode === 'noLevel' ? 'Todos los usuarios tienen nivel.'
           : bulkFilterMode === 'byApprover' && !bulkFilterApprover ? 'Selecciona un aprobador arriba.'
           : 'Sin resultados.';
         container.innerHTML = '<div class="empty">' + msg + '</div>';
@@ -2597,6 +2626,7 @@
           + '<div class="meta">' + escapeHtml(u.cedula) + ' · ' + escapeHtml(u.correo)
           + (u.nombresAprobadores ? ' · Aprob: ' + escapeHtml(u.nombresAprobadores) : '')
           + ' · ' + (u.unidadNegocio ? escapeHtml(u.unidadNegocio) : 'sin unidad')
+          + ' · ' + (u.nivel ? escapeHtml(u.nivel.toLowerCase()) : 'sin nivel')
           + '</div></div></div>';
       });
       if (bulkFilteredList.length > 200) {
@@ -2774,6 +2804,13 @@
           + '<div class="help-text">La unidad a la que pertenecen (como en «CDS vs UDEN»).</div></div>';
         document.getElementById('bulkPropertyValue').addEventListener('change', bulkUpdateApplyButton);
         bulkUpdateApplyButton();
+      } else if (action === 'nivel') {
+        // #A138
+        area.innerHTML = '<div class="field"><label>Nuevo nivel</label>'
+          + '<select id="bulkPropertyValue"><option value="">— Seleccionar —</option><option value="OPERATIVO">Operativo</option><option value="DIRECTIVO">Directivo</option></select>'
+          + '<div class="help-text">Directivo = gerente, director o jefe de unidad.</div></div>';
+        document.getElementById('bulkPropertyValue').addEventListener('change', bulkUpdateApplyButton);
+        bulkUpdateApplyButton();
       }
     }
 
@@ -2891,7 +2928,7 @@
       } else {
         var el = document.getElementById('bulkPropertyValue');
         value = el ? el.value.trim() : '';
-        var labels = { empresa: 'Empresa', sede: 'Sede', centroCosto: 'Centro de Costo', unidadNegocio: 'Unidad de negocio' };
+        var labels = { empresa: 'Empresa', sede: 'Sede', centroCosto: 'Centro de Costo', unidadNegocio: 'Unidad de negocio', nivel: 'Nivel' };
         actionLabel = 'Cambiar ' + (labels[action] || action) + ' a: ' + value;
       }
 

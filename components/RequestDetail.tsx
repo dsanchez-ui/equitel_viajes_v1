@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { TravelRequest, RequestStatus, Integrant, SupportFile, PassportStatus, PassengerAdminInfo, APPROVER_ROLE_LABELS } from '../types';
 import { gasService } from '../services/gasService';
 import { ReplacedBanner, TripChangeBox } from './TripChangeInfo';
@@ -253,6 +254,8 @@ const PassportsPanel: React.FC<PassportsPanelProps> = ({ passengers, requestId }
 };
 
 export const RequestDetail = ({ request, integrantes, onClose, onRefresh, onModify, isAdmin = false, canSkipApproval = false, tripChangeEnabled = false }: RequestDetailProps) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+    useWorkTask(isAdmin ? 'revisar_solicitud' : (request.status === RequestStatus.PENDING_SELECTION ? 'elegir_opcion' : 'consultar_solicitud'), request.requestId);
     // Fecha de nacimiento y celular por pasajero (C2, #A74): solo administradores.
     // Con el backend actual llegan dentro de getRequestById, así que se muestran
     // al abrir el detalle sin otra llamada. Si no vienen (backend anterior, o

@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useWorkTask, noteStopped } from '../utils/workTime';
 import { TravelRequest, RequestStatus } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -22,6 +23,8 @@ interface CostConfirmationModalProps {
 }
 
 export const CostConfirmationModal: React.FC<CostConfirmationModalProps> = ({ request, onClose, onSuccess, canSkipApproval }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('confirmar_costos', request.requestId);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handler);
@@ -136,6 +139,11 @@ export const CostConfirmationModal: React.FC<CostConfirmationModalProps> = ({ re
       if (changeMode && !penaltyCheck.ok && penaltyCheck.error) problems.push(penaltyCheck.error);
       if (changeMode && isHotelOnly && penalty > costHotel) problems.push('La penalidad no puede ser mayor que el costo del cambio en el hotel.');
       if (problems.length > 0) {
+          // #A138: un valor escrito que no es un costo válido (#A79) cuenta como dato que la app no dejó pasar.
+          const badCost = (text: string, check: { ok: boolean }) => String(text || '').trim() !== '' && !check.ok;
+          if ((!isHotelOnly && badCost(ticketsText, ticketsCheck)) || badCost(hotelText, hotelCheck) || (changeMode && badCost(penaltyText, penaltyCheck))) {
+              noteStopped('costo', request.requestId);
+          }
           setDialog({ isOpen: true, title: 'Validación', message: problems.join('\n\n'), type: 'ALERT', onConfirm: closeDialog });
           return;
       }

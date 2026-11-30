@@ -533,7 +533,7 @@
         page-break-inside: avoid;
         margin-bottom: 8px;
       }
-      .header-actions, .export-bar, #btnLogout, #configCard, #btnConfig, .tabs, #unitReportCard {
+      .header-actions, .export-bar, #btnLogout, #configCard, #btnConfig, .tabs, #unitReportCard, #medNotice {
         display: none !important;
       }
       /* Quitar sticky en print — la card de filtros no debe quedar pegada
@@ -1804,7 +1804,141 @@ function showDashboard() {
   document.getElementById('dashboardScreen').style.display = '';
   document.getElementById('loggedEmail').textContent = session.email;
   applyTabs();
+  medInit(); // #A138
 }
+
+// =====================================================================
+// #A138 — MEDICIÓN DEL USO: tiempo activo en el dashboard y descargas
+// =====================================================================
+// Igual que en la app: cuenta solo con la pestaña a la vista y actividad en el último minuto; nunca guarda
+// qué se ve ni qué se escribe. Envía cada 5 min y al ocultar la pestaña o salir. No mide nada hasta el
+// «Entendido» del aviso (la misma constancia de la app). Si el servidor no mide, se apaga sin avisar.
+var MED = { inited: false, enabled: false, seconds: 0, views: 0, times: {}, lastAct: 0, lastTick: 0,
+  tickTimer: null, flushTimer: null, sending: false, failures: 0, flushMs: 300000 };
+
+function medTouch() { MED.lastAct = Date.now(); }
+
+function medTick() {
+  var now = Date.now();
+  var dt = Math.min(now - MED.lastTick, 10000);
+  MED.lastTick = now;
+  if (!MED.enabled || dt <= 0) return;
+  if (document.visibilityState !== 'visible' || now - MED.lastAct > 60000) return;
+  MED.seconds = Math.min(1800, MED.seconds + dt / 1000);
+}
+
+/** Algo que pasó una vez (una descarga). */
+function medCount(task) {
+  if (!MED.enabled) return;
+  MED.times[task] = (MED.times[task] || 0) + 1;
+}
+
+function medDisable() {
+  MED.enabled = false;
+  MED.seconds = 0; MED.views = 0; MED.times = {};
+  if (MED.tickTimer) { clearInterval(MED.tickTimer); MED.tickTimer = null; }
+  if (MED.flushTimer) { clearInterval(MED.flushTimer); MED.flushTimer = null; }
+}
+
+function medPutBack(secs, views, times) {
+  if (!MED.enabled) return;
+  MED.seconds = Math.min(1800, MED.seconds + secs);
+  MED.views += views;
+  Object.keys(times).forEach(function(k) { MED.times[k] = (MED.times[k] || 0) + times[k]; });
+}
+
+function medFlush() {
+  medTick();
+  if (!MED.enabled || MED.sending || !session) return;
+  var secs = Math.round(MED.seconds), views = MED.views, times = MED.times;
+  var entries = [];
+  if (secs >= 1 || views) entries.push({ task: 'dashboard_costos', seconds: secs, times: views });
+  Object.keys(times).forEach(function(k) { if (times[k]) entries.push({ task: k, seconds: 0, times: times[k] }); });
+  if (!entries.length) return;
+  MED.seconds = 0; MED.views = 0; MED.times = {};
+  MED.sending = true;
+  google.script.run
+    .withSuccessHandler(function(res) {
+      MED.sending = false;
+      if (!res || !res.success) {
+        if (res && (res.code === 'SESSION_EXPIRED' || /Acción desconocida/i.test(String(res.error || '')))) { medDisable(); return; }
+        medPutBack(secs, views, times);
+        return;
+      }
+      MED.failures = 0;
+      var reason = res.data && res.data.reason;
+      if (reason === 'off' || reason === 'notice') medDisable();
+      else if (reason === 'rate') medPutBack(secs, views, times);
+    })
+    .withFailureHandler(function() {
+      MED.sending = false;
+      MED.failures++;
+      if (MED.failures >= 3) { medDisable(); return; } // p. ej. un Code.gs sin la medición
+      medPutBack(secs, views, times);
+    })
+    .costsDashboard_logWork({ userEmail: session.email, sessionToken: session.token, entries: entries });
+}
+
+function medStart() {
+  if (MED.enabled) return;
+  MED.enabled = true;
+  MED.views = 1; // esta visita al dashboard
+  MED.lastAct = Date.now(); MED.lastTick = Date.now();
+  MED.tickTimer = setInterval(medTick, 5000);
+  MED.flushTimer = setInterval(medFlush, MED.flushMs);
+}
+
+function medNoticeBar(info) {
+  var old = document.getElementById('medNotice');
+  if (old) old.remove();
+  var viewers = (info.detailViewers || []).join(', ').replace(/, ([^,]*)$/, ' y $1') || 'la dirección del área de compras';
+  var bar = document.createElement('div');
+  bar.id = 'medNotice';
+  bar.setAttribute('role', 'status');
+  bar.style.cssText = 'background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:12px 14px;margin:0 0 12px;font-size:13px;line-height:1.5;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;';
+  bar.innerHTML = '<div style="flex:1;min-width:240px;"><strong>Medimos cuánto tiempo ahorra la plataforma.</strong> Esta página registra cuánto tiempo se usa ' +
+    '(solo con la pestaña a la vista y en uso: un minuto sin mover el mouse ni escribir y deja de contar) y las descargas. No guarda lo que usted ve ni escribe. ' +
+    'Los informes van por nivel y rol; el detalle de cada persona solo lo ven ' + esc(viewers) + '. Se guarda ' + (info.retentionMonths || 13) +
+    ' meses (Ley 1581 de 2012).</div><button type="button" id="medNoticeOk" style="white-space:nowrap;background:#92400e;color:#fff;border:0;border-radius:6px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;">Entendido</button>';
+  var screen = document.getElementById('dashboardScreen');
+  screen.insertBefore(bar, screen.firstChild);
+  document.getElementById('medNoticeOk').onclick = function() {
+    var btn = this;
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) { bar.remove(); medStart(); return; }
+        btn.disabled = false; btn.textContent = 'Entendido';
+        alert('No se pudo guardar la constancia: ' + ((res && res.error) || 'error') + '. Intente de nuevo.');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Entendido';
+        alert('No se pudo guardar la constancia: ' + ((err && err.message) || 'error de conexión') + '. Intente de nuevo.');
+      })
+      .costsDashboard_ackMeasurement({ userEmail: session.email, sessionToken: session.token });
+  };
+}
+
+function medInit() {
+  if (MED.inited || !session) return;
+  MED.inited = true;
+  google.script.run
+    .withSuccessHandler(function(res) {
+      var info = res && res.success ? res.data : null;
+      if (!info || !info.enabled) return;
+      if (info.flushSeconds >= 30) MED.flushMs = info.flushSeconds * 1000;
+      if (info.showNotice) medNoticeBar(info); else medStart();
+    })
+    .withFailureHandler(function() { /* un Code.gs sin la medición: no se mide */ })
+    .costsDashboard_getMeasurement({ userEmail: session.email, sessionToken: session.token });
+}
+
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(function(ev) { window.addEventListener(ev, medTouch, { passive: true }); });
+window.addEventListener('scroll', medTouch, { passive: true, capture: true });
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') medFlush(); else MED.lastTick = Date.now();
+});
+window.addEventListener('pagehide', medFlush);
 
 // =====================================================================
 // LOGIN HANDLER
@@ -1854,6 +1988,8 @@ function handleLogin() {
 }
 
 function handleLogout() {
+  medFlush(); medDisable(); MED.inited = false; // #A138: lo medido sale con la sesión de ahora
+  var medBar = document.getElementById('medNotice'); if (medBar) medBar.remove();
   clearSession();
   // Lo que cargó la persona anterior no queda en memoria ni en las pestañas.
   varianceData = null; priceData = null; changesData = null;
@@ -4607,6 +4743,7 @@ function exportPriceCsv() {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'comparador-precios-' + new Date().toISOString().slice(0, 10) + '.csv';
+  medCount('descargar_csv'); // #A138
   document.body.appendChild(a);
   a.click();
   setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -5270,6 +5407,7 @@ function exportSavingsCsv() {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'proyeccion-ahorro-' + new Date().toISOString().slice(0, 10) + '.csv';
+  medCount('descargar_csv'); // #A138
   document.body.appendChild(a);
   a.click();
   setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -5533,6 +5671,7 @@ function exportMonthOverMonthCsv() {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'mes-a-mes-' + new Date().toISOString().slice(0, 10) + '.csv';
+  medCount('descargar_csv'); // #A138
   document.body.appendChild(a);
   a.click();
   setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -5577,6 +5716,7 @@ function exportVarianceCsv() {
   var a = document.createElement('a');
   a.href = url;
   a.download = 'variacion_cotizado_facturado_' + (varianceData.meta.year || 'all') + '_' + Date.now() + '.csv';
+  medCount('descargar_csv'); // #A138
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -5672,6 +5812,7 @@ function exportCSV() {
   var a = document.createElement('a');
   a.href = url;
   a.download = 'costos_' + year + '_anual_y_mensual.csv';
+  medCount('descargar_csv'); // #A138
   document.body.appendChild(a);
   a.click();
   setTimeout(function() {
@@ -6379,6 +6520,7 @@ function downloadUnitReport() {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url; a.download = out.fileName;
+        medCount('reporte_excel_unidad'); // #A138
         document.body.appendChild(a);
         a.click();
         setTimeout(function() { URL.revokeObjectURL(url); a.remove(); }, 400);

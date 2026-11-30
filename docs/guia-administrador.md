@@ -163,6 +163,27 @@ Dos efectos que hay que recordar:
 **Trigger de mantenimiento (ya configurado):**
 - `cleanupExpiredSessions` (diario, 1–2 AM) — limpia sesiones `SESSION_*` expiradas, lockouts de PIN vencidos, counters de rate-limit fuera de ventana (regen PIN, crear solicitud) y Script Properties JSON corruptas. Se apoya en `cleanupExpiredPropsWeekly`, que hace el trabajo real. Previene acumulación y mantiene las Script Properties bajo el límite de 500 KB.
 
+### 5.2 Medición del uso (#A138, 30-nov-2026)
+
+Lo pidió David para que el informe de logros salga de datos medidos. Es el mismo estándar para todas sus apps: el plan común está en el proyecto ReporteDiario, en `informes/logros-H2-2026/medicion-proximo-semestre.md`.
+
+- **Tiempo activo:** la app (`utils/workTime.ts`) y el dashboard de costos (`MED` en `CostsDashboard.html`) cuentan solo con la pestaña a la vista y actividad en el último minuto. El tiempo va a la pantalla de encima. Lo acumulado se envía cada 5 min, al ocultar la pestaña y al cerrar sesión, a `logWork`. `logWork` **no** está en `isWriteAction`: no toma el candado general ni invalida la caché del dashboard. Escribe con `appendRow`, que es atómico, en la hoja oculta `REGISTRO USO`.
+- **El servidor no confía en el navegador:**
+  - la persona es la de la sesión;
+  - el nivel sale de `USUARIOS` (caché de 10 min) y el rol, de la tarea;
+  - las tareas están en una lista cerrada (`MED_TASKS`), y las de administrador se ignoran si quien las envía no lo es;
+  - hay topes: 30 min por entrada, 1 h y 20 entradas por envío, 12 envíos por minuto y persona.
+- **No se mide a nadie sin el «Entendido»** del aviso: constancia `medicion-uso-2026-12` en `CONSTANCIA AVISOS`.
+- **Procesos automáticos:** los activadores (`sendPending*Reminders`, `procesarAprobacionesPolitica`, `backupDiarioAutomatico` y `cleanupExpiredPropsWeekly`) conservan su nombre. Ahora corren su cuerpo (`_…Run_`) dentro de `_medRun_`, que:
+  - devuelve lo mismo que el activador;
+  - escribe una fila en `REGISTRO PROCESOS` si atendió algo o falló;
+  - vuelve a lanzar la falla, para que Google siga avisando.
+
+  Si el registro falla, el activador no se entera.
+- **El rastreo de precios** cuenta por mes, en la fila `CONTEO POR MES` de `COMPARATIVO ESTADO`: corridas, búsquedas OK, con error y sin resultados, y las paradas por cupo, por tope diario o por clave inválida.
+- **Apagarlo sin pegar código:** `setScriptProperty('MEDICION_ACTIVA', 'false')`. La app deja de medir en el siguiente envío y el aviso deja de salir.
+- **El detalle por persona** lo ven solo `MED_DETAIL_ALLOWED`: Yurani, Diego y David, en una lista fija decidida por David el 30-nov. El cierre mensual (`METRICAS MES`) y el reporte en Métricas llegan en la segunda entrega.
+
 ---
 
 ## 6. Script Properties (configuración)

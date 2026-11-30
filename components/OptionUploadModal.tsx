@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { Option, TravelRequest, RequestStatus } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -22,6 +23,8 @@ interface OptionUploadModalProps {
 }
 
 export const OptionUploadModal = ({ request, onClose, onSuccess }: OptionUploadModalProps) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+    useWorkTask('cargar_opciones', request.requestId);
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
 

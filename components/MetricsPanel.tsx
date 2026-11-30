@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { MetricsResponse, MetricsFilters, RequestMetrics, StageInfo } from '../types';
 import { gasService } from '../services/gasService';
 import { PurchaseStatsPanel } from './PurchaseStatsPanel';
@@ -52,6 +53,8 @@ const statusColor = (s: string): string => {
 };
 
 export const MetricsPanel: React.FC<MetricsPanelProps> = ({ onClose }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('metricas');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<MetricsResponse | null>(null);

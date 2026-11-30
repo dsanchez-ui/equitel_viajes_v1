@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { TravelRequest, SupportFile } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -11,6 +12,8 @@ interface SupportUploadModalProps {
 }
 
 export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request, onClose, onSuccess }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('subir_soportes', request.requestId);
   const [loading, setLoading] = useState(false);
 
   // #A40: guard contra cierre durante upload/save. executeSaveChanges sube N

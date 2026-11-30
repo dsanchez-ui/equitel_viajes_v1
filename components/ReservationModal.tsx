@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { TravelRequest, SupportFile, RequestStatus, APPROVER_ROLE_LABELS } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -21,6 +22,8 @@ interface ReservationModalProps {
 }
 
 export const ReservationModal = ({ request, onClose, onSuccess, forTripChange }: ReservationModalProps) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+    useWorkTask('registrar_reserva', request.requestId);
     // Modo AMEND (corrección) SOLO cuando la solicitud ya está RESERVADA. En
     // APROBADO — con o sin reserva parcial ya guardada — usamos el flujo nuevo:
     // "Guardar sin enviar" (draft, no notifica, queda APROBADO) + "Confirmar

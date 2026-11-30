@@ -38,6 +38,16 @@
 - Si entras desde el **mismo navegador y dispositivo**, y no han pasado más de 7 días desde tu último ingreso, el portal te reconoce y entras directo.
 - Si entras desde **otro navegador, celular o computador**, o si ya pasaron 7 días, te pedirá tu PIN. Úsalo — es el **mismo PIN** que recibiste la primera vez.
 
+### El aviso «Medimos cuánto tiempo ahorra la plataforma»
+
+La primera vez que entras después del 30 de noviembre de 2026 sale este aviso. La plataforma registra **cuánto tiempo se usa cada pantalla y en qué solicitud** (por ejemplo, crear una solicitud o aprobarla), para medir cuánto tiempo ahorra frente a hacerlo por correo:
+
+- Solo cuenta **mientras la pestaña está a la vista y la estás usando**: si pasa un minuto sin mover el mouse, tocar la pantalla ni escribir, deja de contar.
+- **No guarda lo que escribes ni lo que ves**, ni nada de lo que haces fuera de la plataforma.
+- Los informes van por nivel y rol, no por persona. El detalle de cada persona solo lo ven Yurani Prieto, Diego Caballero y David Sánchez, y se guarda 13 meses (Ley 1581 de 2012).
+
+Toca **Entendido** para seguir. No vuelve a salir.
+
 ### ¿Olvidé mi PIN?
 
 En la pantalla donde te pide el PIN, hay un enlace que dice **"Reenviar PIN"**. Haz click. El portal genera un PIN **nuevo** (el anterior queda inválido) y te lo envía por correo. Este flujo está limitado a 3 veces por hora para evitar abusos.

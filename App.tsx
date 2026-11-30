@@ -6,8 +6,10 @@ import { UserDashboard } from './components/UserDashboard';
 import { RequestDetail } from './components/RequestDetail';
 import { PinEntryModal } from './components/PinEntryModal';
 import { gasService, setOnSessionExpired, setOnHealthChange } from './services/gasService';
-import { TravelRequest, UserRole, Integrant, PolicyNotice, TripChangeConfig } from './types';
+import { TravelRequest, UserRole, Integrant, PolicyNotice, TripChangeConfig, MeasurementInfo } from './types';
 import { PolicyNoticeModal } from './components/PolicyNoticeModal';
+import { MeasurementNoticeModal } from './components/MeasurementNoticeModal';
+import { workTracker, useWorkTask } from './utils/workTime';
 import { TripChangeModal } from './components/TripChangeModal';
 import { TripChangeIntroModal } from './components/TripChangeIntroModal';
 import { MyApprovalsPanel } from './components/MyApprovalsPanel';
@@ -169,6 +171,8 @@ const App: React.FC = () => {
   const [canSkipApprovalFlag, setCanSkipApprovalFlag] = useState(false);
   // #A100: aviso de cómo funcionan ahora las solicitudes (lo decide el servidor en bootstrap).
   const [policyNotice, setPolicyNotice] = useState<PolicyNotice | null>(null);
+  // #A138: medición del uso (lo decide el servidor en bootstrap). No se mide hasta el «Entendido» del aviso.
+  const [measurement, setMeasurement] = useState<MeasurementInfo | null>(null);
   // #A103: «Cambiar mi viaje» (lo activa el servidor en bootstrap) y el viaje que se está cambiando.
   const [tripChangeConfig, setTripChangeConfig] = useState<TripChangeConfig | null>(null);
   const [tripChangeTarget, setTripChangeTarget] = useState<TravelRequest | 'pick' | null>(null);
@@ -204,6 +208,7 @@ const App: React.FC = () => {
       setRole(UserRole.REQUESTER);
       setCanSkipApprovalFlag(false);
       setPolicyNotice(null);
+      setMeasurement(null);
       setTripChangeTarget(null);
       setTripChangeIntroSkipped(false);
       setApprovalsEnabled(false);
@@ -271,6 +276,7 @@ const App: React.FC = () => {
         setPolicyNotice(data.policyNotice && data.policyNotice.show ? data.policyNotice : null); // #A100
         setTripChangeConfig(readTripChangeConfig(data.tripChange)); // #A103
         setApprovalsEnabled(!!data.approvals?.isApprover); // #A119
+        setMeasurement(data.measurement && data.measurement.enabled ? data.measurement : null); // #A138
 
         await handleLoginSuccess(stored.email, (data.role as StoredRole) || 'REQUESTER', resolvedIntegrantes, /*skipFetch=*/true);
       } catch (err: any) {
@@ -293,11 +299,23 @@ const App: React.FC = () => {
     init();
   }, []);
 
+  // #A138: medir solo con sesión, con el servidor que mide y después del «Entendido» del aviso.
+  useEffect(() => {
+    if (!userEmail || !measurement || !measurement.enabled || measurement.showNotice) {
+      workTracker.configure({ enabled: false });
+      return;
+    }
+    workTracker.configure({ enabled: true, flushSeconds: measurement.flushSeconds, sender: (entries) => gasService.logWork(entries) });
+  }, [userEmail, measurement]);
+
   // Modo efectivo: analista/superadmin viendo como usuario → fetch como usuario.
   // Un SUPERADMIN ES un ANALYST con extras (herencia), así que en modo admin
   // ambos roles tienen acceso al dashboard de admin.
   const isAdminRole = role === UserRole.ANALYST || role === UserRole.SUPERADMIN;
   const isEffectiveAdmin = isAdminRole && !viewAsRequester;
+  // #A138: el formulario (crear, o cambiar con el formulario completo) es una tarea del que lo llena.
+  useWorkTask(view === 'NEW' ? (isEffectiveAdmin ? 'registrar_solicitud' : (modificationRequest ? 'pedir_cambio' : 'crear_solicitud')) : null,
+    modificationRequest ? modificationRequest.requestId : undefined);
   // Saltar la etapa de aprobación: permiso aparte del rol, decidido por el backend (#A77).
   const isEffectiveSkipApprover = canSkipApprovalFlag && isEffectiveAdmin;
 
@@ -429,6 +447,7 @@ const App: React.FC = () => {
       setRole(UserRole.REQUESTER);
       setCanSkipApprovalFlag(false);
       setPolicyNotice(null);
+      setMeasurement(null);
       setTripChangeTarget(null);
       setTripChangeIntroSkipped(false);
       setViewAsRequester(false);
@@ -538,6 +557,7 @@ const App: React.FC = () => {
         setPolicyNotice(data.policyNotice && data.policyNotice.show ? data.policyNotice : null); // #A100
         setTripChangeConfig(readTripChangeConfig(data.tripChange)); // #A103
         setApprovalsEnabled(!!data.approvals?.isApprover); // #A119
+        setMeasurement(data.measurement && data.measurement.enabled ? data.measurement : null); // #A138
         await handleLoginSuccess(pendingPinEmail, (data.role as StoredRole) || session.role, resolvedIntegrantes, /*skipFetch=*/true);
         return true;
       } catch (bootstrapErr) {
@@ -656,6 +676,7 @@ const App: React.FC = () => {
         setPolicyNotice(data.policyNotice && data.policyNotice.show ? data.policyNotice : null); // #A100
         setTripChangeConfig(readTripChangeConfig(data.tripChange)); // #A103
         setApprovalsEnabled(!!data.approvals?.isApprover); // #A119
+        setMeasurement(data.measurement && data.measurement.enabled ? data.measurement : null); // #A138
         await handleLoginSuccess(pendingAdminEmail, (data.role as StoredRole) || sessionRole, loadedIntegrantes, /*skipFetch=*/true);
         return true;
       } catch (bootstrapErr) {
@@ -675,6 +696,9 @@ const App: React.FC = () => {
   };
 
   const handleLogout = () => {
+    // #A138: lo medido sale antes de cerrar la sesión (la llamada lleva el token de ahora).
+    void workTracker.flush();
+    workTracker.disable();
     // Best-effort backend logout (does not block UI)
     gasService.logout().catch(() => { /* noop */ });
     clearStoredSession();
@@ -685,6 +709,7 @@ const App: React.FC = () => {
     setRole(UserRole.REQUESTER);
     setCanSkipApprovalFlag(false);
       setPolicyNotice(null);
+      setMeasurement(null);
       setTripChangeTarget(null);
       setTripChangeIntroSkipped(false);
     setApprovalsEnabled(false);
@@ -1079,6 +1104,18 @@ const App: React.FC = () => {
             setPolicyNotice(null);
           }}
           onSkip={() => setPolicyNotice(null)}
+        />
+      )}
+
+      {/* #A138: aviso de la medición del uso; no se mide nada hasta el «Entendido» (después del aviso de la política). */}
+      {!policyNotice && measurement && measurement.showNotice && userEmail && (
+        <MeasurementNoticeModal
+          info={measurement}
+          onAcknowledge={async () => {
+            await gasService.ackPolicyNotice(measurement.noticeId || '');
+            setMeasurement({ ...measurement, showNotice: false });
+          }}
+          onSkip={() => setMeasurement(null)}
         />
       )}
 

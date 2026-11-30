@@ -4490,3 +4490,110 @@ hay segundo par de ojos. Si algún día importa, la vuelta corta es volver a ped
 - **`Code.gs` nuevo + frontend anterior:** los avisos ya no nombran a nadie (el campo llega vacío) y la aprobación no espera al CFO; el
   único texto que quedaría raro es el del panel del área de compras al registrar un cambio tarde, que diría «quien aprueba las
   excepciones» en vez del nombre. Dura lo que tarde el push.
+
+---
+
+## **#A138 — Medición del uso: tiempo activo por tarea y solicitud, nivel de cada persona, catálogo de tareas y procesos automáticos (entrega 1)**
+**Fecha:** 2026-11-30 · **Pedido por:** David. Lo trajo la sesión del reporte diario, con el plan común para todas sus apps
+(ReporteDiario, `informes/logros-H2-2026/medicion-proximo-semestre.md`). David aprobó el plan en esta sesión y decidió:
+- dos entregas;
+- el reporte va en Métricas, solo para administradores;
+- el detalle por persona lo ven solo Yurani, Diego y David;
+- sin encuestas: *«solo mediciones con lo que hay hoy»*;
+- y, más tarde: *«a partir de hoy idealmente podamos empezar a tomar medidas»*.
+
+**Estado:** en `main`, pendiente de pegar en Apps Script.
+
+**Síntoma:**
+Al llenar los logros del semestre 2, el uso de la plataforma salió medido, pero los minutos no:
+- los 150 → 20 min de la analista los declaró ella en abril;
+- los 8 a 12 correos por solicitud son de la presentación de junio.
+
+La plataforma solo guardaba la hora de cada paso, y solo la primera vez. Eso es espera, no trabajo. Tampoco tenía el nivel de cada persona (el formato separa operativos de directivos), no contaba las vistas ni las descargas del dashboard, y en noviembre el rastreo de precios no dejó rastro de por qué no buscó.
+
+**Causa raíz:**
+Nada registraba el tiempo de trabajo. El cupo de SerpApi agotado no escribe fila: solo sobrescribe el estado de la última corrida.
+
+**Fix (entrega 1):**
+- **Tiempo activo** (`utils/workTime.ts`, `useWorkTask` en cada pantalla, y `MED` en el dashboard de costos):
+  - cuenta solo con la pestaña a la vista y actividad (mouse, teclado, toque o desplazamiento) en el último minuto;
+  - el tiempo va a la pantalla de encima: el panel, el detalle de una solicitud o la ventana abierta sobre él;
+  - envía cada 5 min, al ocultar la pestaña y al cerrar sesión. La llamada sale antes del primer `await`, para que alcance a salir con la sesión de ahora;
+  - si el envío falla, lo reintenta en el siguiente; si el servidor no mide, se apaga.
+- **`logWork`:**
+  - no está en `isWriteAction`: no toma el candado general ni invalida la caché del dashboard (#A89);
+  - escribe con `appendRow` en la hoja oculta `REGISTRO USO`;
+  - la persona es la de la sesión, el nivel sale de USUARIOS y el rol de la tarea;
+  - las tareas están en una lista cerrada (`MED_TASKS`); las de administrador se ignoran si quien las manda no lo es;
+  - topes: 30 min por entrada, 1 h y 20 entradas por envío, 12 envíos por minuto y persona;
+  - el número de solicitud se limpia.
+- **Aviso** (`MeasurementNoticeModal`, y una barra en el dashboard de costos):
+  - dice qué se mide, qué no, quién ve el detalle y que se guarda 13 meses (Ley 1581 de 2012);
+  - **no se mide a nadie sin su «Entendido»**: constancia `medicion-uso-2026-12` en CONSTANCIA AVISOS, que el servidor también revisa;
+  - sale después del aviso de la política, si está pendiente.
+- **Errores evitados:** cuenta, sin guardar el dato, lo que el formulario no dejó pasar: ciudad, fechas, OT, fecha de nacimiento, celular, pasaporte, unidad sin responsable, y el costo mal digitado en *Confirmar costos*.
+- **Nivel** (`OPERATIVO` o `DIRECTIVO`):
+  - va en la columna `Nivel` al final de USUARIOS, por nombre;
+  - en Gestionar Usuarios hay un campo, el filtro «Sin nivel» y la acción en Ed. Masiva. En el panel móvil sale igual, porque es el mismo sidebar;
+  - el **menú 19** lo propone sin pisar nada:
+    - directivo = Gerencia General, Cadena de Suministro, CFO y los líderes y responsables de MISC;
+    - operativo = quien no aprueba los viajes de nadie;
+    - los demás jefes directos quedan para que los decida un administrador.
+- **Catálogo** `MEDICION TAREAS` (lo crea el menú 19):
+  - una fila por tarea, con los minutos de antes, su fuente (cronometrado, declarado, estimado o sin dato) y de dónde salen;
+  - la única tarea con dato es la solicitud completa del área de compras: 150 min antes y 5 min fuera de la app, declarados por la analista en abril;
+  - lo edita un administrador en la hoja.
+- **Procesos automáticos:** los seis activadores conservan su nombre y corren su cuerpo dentro de `_medRun_`, que:
+  - devuelve lo mismo;
+  - escribe una fila en `REGISTRO PROCESOS` si el activador atendió algo o falló;
+  - vuelve a lanzar la falla.
+
+  Los recordatorios ahora devuelven cuántos correos enviaron.
+- **Rastreo de precios** (`Rastreo.gs`): conteo por mes en la fila `CONTEO POR MES` de su pestaña de estado:
+  - corridas;
+  - búsquedas OK, con error, sin resultados y sin aeropuerto;
+  - fallas transitorias;
+  - paradas por cupo, por tope diario o por clave inválida.
+
+  Sigue escribiendo solo sus dos pestañas.
+- **Interruptor:** la propiedad `MEDICION_ACTIVA = false` apaga todo sin pegar código.
+
+**Lo que no se puede medir** (dicho a la sesión del reporte):
+- el «antes» de la analista, porque el proceso por correo ya no existe;
+- el trabajo fuera de la app;
+- julio a noviembre;
+- el voto desde el botón del correo: esa página no se instrumenta, por #A53 y la firma #A5. Se cuentan los votos.
+
+**Verificado:**
+- `tools/check-measurement.cjs`, nuevo en `npm run verify`, comprueba:
+  - el aviso y la constancia;
+  - en `logWork`: los topes, los permisos, la limpieza, el nivel, el rol, que no toma el candado y el interruptor;
+  - en `_medRun_`: que devuelve lo mismo, que registra la falla y la vuelve a lanzar, y que un registro roto no rompe el activador;
+  - los seis activadores;
+  - el nivel al crear, al editar (solo si viene la clave), en la edición masiva y en la propuesta, que no pisa nada;
+  - el catálogo, que no toca lo escrito;
+  - que **toda tarea que usan la app y el dashboard existe en el servidor**;
+  - el contador de la app con un reloj simulado: pantalla de encima, un minuto sin actividad, pestaña oculta, equipo dormido, tandas de 20, reintento y apagado;
+  - el conteo por mes del rastreo.
+- Se rompieron a propósito los topes, la regla de administrador y el minuto de inactividad, y la prueba falló en cada caso.
+- `npm run verify` en verde.
+- **Entorno local** (`npm run prueba:local`, el `Code.gs` real sobre la exportación del 24-nov):
+  - como viajero, el aviso salió después del de la política; tras el «Entendido», al cerrar sesión se enviaron 32 s de `panel_solicitante` y quedaron guardados;
+  - como área de compras: 10 s de `panel_compras` y 28 s de `revisar_solicitud` de SOL-000816;
+  - al volver a entrar, el aviso no salió;
+  - en el dashboard de costos: el aviso, el «Entendido», 19 s y una vista de `dashboard_costos`, y una descarga de CSV;
+  - el botón de la barra se veía blanco sobre amarillo y se corrigió.
+
+**Despliegue:**
+- Push a `main`. El frontend sin el `Code.gs` nuevo no muestra el aviso ni mide: el arranque no trae `measurement`.
+- Pegar `Code.gs`, `CostsDashboard.html` y `AdminSidebar.html` → Guardar → **versión nueva del web app** → **menú 19** (catálogo, hojas y propuesta de nivel).
+- **Cualquier orden funciona:**
+  - un dashboard o un sidebar nuevos con un `Code.gs` anterior no miden, y el nivel no se guarda;
+  - un `Code.gs` nuevo con la app anterior registra los procesos y nada más.
+- `Rastreo.gs` va aparte, en su proyecto, cuando se quiera.
+- **Rollback:** la versión anterior del web app, o `MEDICION_ACTIVA = false`.
+
+**Sigue (entrega 2):**
+- el cierre mensual `METRICAS MES`, con las columnas del estándar, calculado el día 1 en la pasada de `procesarAprobacionesPolitica` y que no se borra;
+- el reporte en Métricas, para administradores: por mes, nivel, rol y tarea, horas liberadas, pesos con tarifas editables, errores evitados, procesos, y CSV y .xlsx; el detalle por persona, solo `MED_DETAIL_ALLOWED`;
+- el borrado del detalle a los 13 meses.

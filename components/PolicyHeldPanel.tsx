@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { PolicyHeldResponse } from '../types';
 import { gasService } from '../services/gasService';
 
@@ -22,6 +23,8 @@ export const PolicyHeldPanel: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [unsupported, setUnsupported] = useState(false);
     const [open, setOpen] = useState(false);
+    // #A138: medición del uso mientras la lista está abierta.
+    useWorkTask(open ? 'preaprobacion' : null);
 
     const load = async () => {
         setLoading(true);

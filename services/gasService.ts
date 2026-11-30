@@ -1,6 +1,7 @@
 
-import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
+import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, MeasurementInfo, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
 import { API_BASE_URL } from '../constants';
+import type { WorkEntry, WorkSendResult } from '../utils/workTime';
 
 // Global handler so the App can react when the backend reports an expired session.
 type SessionExpiredHandler = () => void;
@@ -357,6 +358,8 @@ class GasService {
     tripChange?: TripChangeConfig | null;
     // #A119: «Mis aprobaciones». Ausente con un backend anterior (no se muestra el botón).
     approvals?: { isApprover: boolean } | null;
+    // #A138: medición del uso. Ausente con un backend anterior (no se muestra el aviso ni se mide).
+    measurement?: MeasurementInfo | null;
     integrantesHash?: string;
     integrantes?: Integrant[];
     requestsLite?: TravelRequest[];
@@ -416,6 +419,25 @@ class GasService {
     const response = await this.runGas('decideMyApproval', { requestId, decision, comment });
     if (!response.success) throw new Error(response.error);
     return response.data;
+  }
+
+  /**
+   * #A138: tiempo activo en la app (medición del uso). Nunca lanza: dice qué hacer con lo enviado.
+   * 'stop' si el servidor no mide (Code.gs anterior, medición apagada o aviso sin aceptar).
+   */
+  async logWork(entries: WorkEntry[]): Promise<WorkSendResult> {
+    try {
+      const response = await this.runGas('logWork', { entries });
+      if (!response.success) {
+        if (/Acción desconocida/i.test(String(response.error || '')) || (response as any).code === 'SESSION_EXPIRED') return 'stop';
+        return 'retry';
+      }
+      const reason = response.data && response.data.reason;
+      if (reason === 'off' || reason === 'notice') return 'stop';
+      return reason === 'rate' ? 'retry' : 'ok';
+    } catch {
+      return 'retry';
+    }
   }
 
   /** #A100: «Entendido» en el aviso de cómo funcionan ahora las solicitudes (deja constancia en el servidor). */

@@ -331,6 +331,43 @@ abre así desde el botón <em>Costos por Unidad</em>.</p>
 <ul>
 <li><code>cleanupExpiredSessions</code> (diario, 1–2 AM) — limpia sesiones <code>SESSION_*</code> expiradas, lockouts de PIN vencidos, counters de rate-limit fuera de ventana (regen PIN, crear solicitud) y Script Properties JSON corruptas. Se apoya en <code>cleanupExpiredPropsWeekly</code>, que hace el trabajo real. Previene acumulación y mantiene las Script Properties bajo el límite de 500 KB.</li>
 </ul>
+<h3>5.2 Medición del uso (#A138, 30-nov-2026)</h3>
+<p>Lo pidió David para que el informe de logros salga de datos medidos. Es el mismo estándar para todas sus apps: el plan común está en el proyecto ReporteDiario, en <code>informes/logros-H2-2026/medicion-proximo-semestre.md</code>.</p>
+<ul>
+<li>
+<p><strong>Tiempo activo:</strong> la app (<code>utils/workTime.ts</code>) y el dashboard de costos (<code>MED</code> en <code>CostsDashboard.html</code>) cuentan solo con la pestaña a la vista y actividad en el último minuto. El tiempo va a la pantalla de encima. Lo acumulado se envía cada 5 min, al ocultar la pestaña y al cerrar sesión, a <code>logWork</code>. <code>logWork</code> <strong>no</strong> está en <code>isWriteAction</code>: no toma el candado general ni invalida la caché del dashboard. Escribe con <code>appendRow</code>, que es atómico, en la hoja oculta <code>REGISTRO USO</code>.</p>
+</li>
+<li>
+<p><strong>El servidor no confía en el navegador:</strong></p>
+<ul>
+<li>la persona es la de la sesión;</li>
+<li>el nivel sale de <code>USUARIOS</code> (caché de 10 min) y el rol, de la tarea;</li>
+<li>las tareas están en una lista cerrada (<code>MED_TASKS</code>), y las de administrador se ignoran si quien las envía no lo es;</li>
+<li>hay topes: 30 min por entrada, 1 h y 20 entradas por envío, 12 envíos por minuto y persona.</li>
+</ul>
+</li>
+<li>
+<p><strong>No se mide a nadie sin el «Entendido»</strong> del aviso: constancia <code>medicion-uso-2026-12</code> en <code>CONSTANCIA AVISOS</code>.</p>
+</li>
+<li>
+<p><strong>Procesos automáticos:</strong> los activadores (<code>sendPending*Reminders</code>, <code>procesarAprobacionesPolitica</code>, <code>backupDiarioAutomatico</code> y <code>cleanupExpiredPropsWeekly</code>) conservan su nombre. Ahora corren su cuerpo (<code>_…Run_</code>) dentro de <code>_medRun_</code>, que:</p>
+<ul>
+<li>devuelve lo mismo que el activador;</li>
+<li>escribe una fila en <code>REGISTRO PROCESOS</code> si atendió algo o falló;</li>
+<li>vuelve a lanzar la falla, para que Google siga avisando.</li>
+</ul>
+<p>Si el registro falla, el activador no se entera.</p>
+</li>
+<li>
+<p><strong>El rastreo de precios</strong> cuenta por mes, en la fila <code>CONTEO POR MES</code> de <code>COMPARATIVO ESTADO</code>: corridas, búsquedas OK, con error y sin resultados, y las paradas por cupo, por tope diario o por clave inválida.</p>
+</li>
+<li>
+<p><strong>Apagarlo sin pegar código:</strong> <code>setScriptProperty('MEDICION_ACTIVA', 'false')</code>. La app deja de medir en el siguiente envío y el aviso deja de salir.</p>
+</li>
+<li>
+<p><strong>El detalle por persona</strong> lo ven solo <code>MED_DETAIL_ALLOWED</code>: Yurani, Diego y David, en una lista fija decidida por David el 30-nov. El cierre mensual (<code>METRICAS MES</code>) y el reporte en Métricas llegan en la segunda entrega.</p>
+</li>
+</ul>
 <hr>
 <h2>6. Script Properties (configuración)</h2>
 <p>Son variables de configuración en el proyecto Apps Script. <strong>NO editar desde la GUI</strong> (se bloquea cuando hay &gt;50 propiedades, caso de este proyecto). Usar funciones helper.</p>

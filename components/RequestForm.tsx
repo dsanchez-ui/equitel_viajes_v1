@@ -9,6 +9,7 @@ import { BudgetUsageBar, invalidateBudgetCache } from './BudgetUsageBar';
 import { PassportUploadModal } from './PassportUploadModal';
 import { validateWorkOrder, WORK_ORDER_PLACEHOLDER } from '../utils/workOrder';
 import { validateBirthdate, todayIsoLocal } from '../utils/birthdate';
+import { noteStopped } from '../utils/workTime';
 import { validateOptionalPhone } from '../utils/phone';
 import { planCharge, responsibleFor, matchUnit, unitKey, isRealUnit } from '../utils/otherUnit';
 // #A96: import ESTÁTICO a propósito. Antes se cargaba bajo demanda (import()) y cada
@@ -1101,11 +1102,13 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     if (!isHotelOnly) {
       const isOriginValid = validCityOptions.includes(formData.origin || '');
       if (!isOriginValid) {
+        noteStopped('ciudad'); // #A138: dato que el formulario no dejó pasar
         alert(`La ciudad de origen "${formData.origin}" no es válida. Debe seleccionarla de la lista.`);
         return;
       }
     }
     if (!isDestValid) {
+      noteStopped('ciudad'); // #A138: dato que el formulario no dejó pasar
       alert(isHotelOnly
         ? `La ciudad del hospedaje "${formData.destination}" no es válida. Debe seleccionarla de la lista.`
         : `La ciudad de destino "${formData.destination}" no es válida. Debe seleccionarla de la lista.`
@@ -1118,10 +1121,12 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         const t = extraTramos[i];
         const n = i + 2;
         if (!validCityOptions.includes(t.origin)) {
+          noteStopped('ciudad'); // #A138: dato que el formulario no dejó pasar
           alert(`Tramo ${n}: la ciudad de origen "${t.origin}" no es válida. Debe seleccionarla de la lista.`);
           return;
         }
         if (!validCityOptions.includes(t.destination)) {
+          noteStopped('ciudad'); // #A138: dato que el formulario no dejó pasar
           alert(`Tramo ${n}: la ciudad de destino "${t.destination}" no es válida. Debe seleccionarla de la lista.`);
           return;
         }
@@ -1130,6 +1135,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
 
     // #A133: una unidad sin responsable no recibe viajes de otras unidades (el servidor tampoco la deja crear).
     if (crossBlocked) {
+      noteStopped('otra_unidad'); // #A138: dato que el formulario no dejó pasar
       alert(`${chargingUnit} todavía no tiene registrado quién aprueba los viajes que le cargan otras unidades. ` +
         `Elija la unidad y el centro de costos del primer pasajero (${travelerUnit}) o pídale al área de compras que registre al responsable.`);
       return;
@@ -1147,6 +1153,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     const workOrderCheck = validateWorkOrder(formData.workOrder);
     if (!workOrderCheck.ok) {
       setWorkOrderError(workOrderCheck.error || null);
+      noteStopped('ot'); // #A138: dato que el formulario no dejó pasar
       alert(workOrderCheck.error);
       return;
     }
@@ -1177,6 +1184,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         const lista = missingPassportPassengers
           .map(x => `${x.nombre || '(sin nombre)'} — CC ${x.cedulaDisplay || x.cedula}`)
           .join('\n');
+        noteStopped('pasaporte'); // #A138: dato que el formulario no dejó pasar
         alert('Faltan pasaportes por cargar antes de enviar la solicitud:\n\n' + lista);
         return;
       }
@@ -1205,6 +1213,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         else birthProblems.push(`${(p.name || '').trim() || `Pasajero ${idx + 1}`} — CC ${key}: ${check.error}`);
       });
       if (birthProblems.length > 0) {
+        noteStopped('nacimiento'); // #A138: dato que el formulario no dejó pasar
         alert('Falta la fecha de nacimiento de algunos pasajeros (la exigen las aerolíneas para emitir el tiquete):\n\n' + birthProblems.join('\n'));
         return;
       }
@@ -1224,16 +1233,19 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       else if (check.value) phonesPayload[key] = check.value;
     });
     if (phoneProblems.length > 0) {
+      noteStopped('celular'); // #A138: dato que el formulario no dejó pasar
       alert('Revise el celular de algunos pasajeros. Es opcional: puede corregirlo o dejarlo vacío.\n\n' + phoneProblems.join('\n'));
       return;
     }
     // Fecha de retorno obligatoria para round-trip y hotel-only (check-out)
     if ((isHotelOnly || tripType === 'ROUND_TRIP') && !formData.returnDate) {
+      noteStopped('fechas'); // #A138: dato que el formulario no dejó pasar
       alert(isHotelOnly ? 'La fecha de check-out es obligatoria.' : 'Para vuelos de ida y regreso, la fecha de retorno es obligatoria.');
       return;
     }
     if ((isHotelOnly || tripType === 'ROUND_TRIP') && formData.departureDate && formData.returnDate) {
       if (new Date(formData.returnDate) < new Date(formData.departureDate)) {
+        noteStopped('fechas'); // #A138: dato que el formulario no dejó pasar
         alert(isHotelOnly ? 'La fecha de check-out no puede ser anterior a la de check-in.' : 'La fecha de regreso no puede ser anterior a la fecha de ida.');
         return;
       }
@@ -1246,10 +1258,12 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         const t = extraTramos[i];
         const n = i + 2;
         if (!t.departureDate) {
+          noteStopped('fechas'); // #A138: dato que el formulario no dejó pasar
           alert(`Tramo ${n}: la fecha de salida es obligatoria.`);
           return;
         }
         if (prevDate && t.departureDate < prevDate) {
+          noteStopped('fechas'); // #A138: dato que el formulario no dejó pasar
           alert(`Tramo ${n}: la fecha de salida no puede ser anterior a la del tramo ${n - 1}.`);
           return;
         }

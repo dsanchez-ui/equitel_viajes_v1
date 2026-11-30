@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { CityMaster, RequestStatus, TravelRequest, TripChangeConfig, TripChangeRequestChanges } from '../types';
 import { gasService } from '../services/gasService';
 import { ChangeWindow, changeDeadline, fmtDayLong, fmtHourLabel, isLaterReturn, isTripBought, toDateKey, tripChangeWindow, untilText } from '../utils/changeWindow';
@@ -152,6 +153,8 @@ const baseOf = (r: TravelRequest) => ({
  * revisar el plazo y los permisos.
  */
 export const TripChangeModal: React.FC<TripChangeModalProps> = ({ requests, initialRequest, isAdmin, config, onClose, onDone, onOpenFullForm }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask(isAdmin ? 'registrar_solicitud' : 'pedir_cambio', initialRequest ? initialRequest.requestId : undefined);
   const nowMs = Date.now() + (config.clockOffset || 0);
   const [step, setStep] = useState<Step>(initialRequest ? 'form' : 'pick');
   const [req, setReq] = useState<TravelRequest | null>(initialRequest || null);

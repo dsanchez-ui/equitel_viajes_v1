@@ -698,6 +698,9 @@ function dispatch(action, payload) {
       case 'getFormBootstrap': result = getFormBootstrap(currentUserEmail); break;
       // #A100: «Entendido» en el aviso de cómo funcionan ahora las solicitudes (constancia).
       case 'ackPolicyNotice': result = ackPolicyNotice(payload.noticeId, currentUserEmail); break;
+      // #A138: tiempo activo en la app y en el dashboard de costos (sin el candado general ni invalidar la caché).
+      case 'logWork': result = logWork(payload, currentUserEmail); break;
+      case 'getMeasurementInfo': result = _medInfoFor_(currentUserEmail); break;
       // Etapa 2.1 + 2.4: bootstrap del LOGIN. Consolida validateSession +
       // getIntegrantesData (con hash cache) + getXxxRequestsLite. EXEMPT en
       // el sentido de que valida sesión internamente (para devolver
@@ -1540,7 +1543,12 @@ function cleanupExpiredSessions() {
  * Idempotente — si no hay nada que limpiar, no hace nada. Seguro de correr
  * múltiples veces o manualmente.
  */
+/** Disparador semanal (#A138: registra la corrida si borró algo). */
 function cleanupExpiredPropsWeekly() {
+  return _medRun_('Limpieza semanal', 'limpieza_semanal', _cleanupExpiredPropsWeeklyRun_, function (r) { return r && r.total; });
+}
+
+function _cleanupExpiredPropsWeeklyRun_() {
   var props = PropertiesService.getScriptProperties();
   var all = props.getProperties();
   var now = new Date().getTime();
@@ -6653,6 +6661,8 @@ function bootstrap(integrantesHash, sessionEmail, sessionToken) {
       try { return { isApprover: _isApproverEmail_(sessionEmail, integrantes) }; }
       catch (e) { console.warn('bootstrap approvals: ' + e); return { isApprover: false }; }
     })(),
+    // #A138: medición del uso. Que la clave llegue activa el aviso y el registro del tiempo en la app.
+    measurement: (function() { try { return _medInfoFor_(sessionEmail); } catch (e) { console.warn('bootstrap measurement: ' + e); return { enabled: false }; } })(),
     integrantesHash: currentHash,
     requestsLite: requestsLite
   };
@@ -10118,7 +10128,12 @@ function _computePausedParentIds_(data) {
   return parents;
 }
 
+/** Disparador (#A138: registra la corrida en REGISTRO PROCESOS). */
 function sendPendingApprovalReminders() {
+  return _medRun_('Recordatorios de aprobación', 'recordatorio_aprobacion', _sendPendingApprovalRemindersRun_);
+}
+
+function _sendPendingApprovalRemindersRun_() {
   if (!isWorkingHour()) return;
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -10213,6 +10228,7 @@ function sendPendingApprovalReminders() {
     }
   }
   console.log(`Ejecución de recordatorios finalizada. Correos enviados: ${remindersSent}` + (remindersSent >= MAX_REMINDER_EMAILS_PER_RUN ? ' (CAP alcanzado)' : ''));
+  return remindersSent; // #A138: casos de la corrida
 }
 
 /**
@@ -10320,7 +10336,12 @@ function sendReminderEmail(req, toEmail, role) {
  *   originales). El cuerpo es liviano: solo banner + link al portal, sin
  *   re-enviar las opciones (las puede ver en el correo anterior del hilo).
  */
+/** Disparador (#A138: registra la corrida en REGISTRO PROCESOS). */
 function sendPendingSelectionReminders() {
+  return _medRun_('Recordatorios de selección', 'recordatorio_seleccion', _sendPendingSelectionRemindersRun_);
+}
+
+function _sendPendingSelectionRemindersRun_() {
   if (!isWorkingHour()) return;
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -10357,6 +10378,7 @@ function sendPendingSelectionReminders() {
   }
 
   console.log('Recordatorios de selección enviados: ' + remindersSent + (remindersSent >= MAX_REMINDER_EMAILS_PER_RUN ? ' (CAP alcanzado)' : ''));
+  return remindersSent; // #A138
 }
 
 function sendUserSelectionReminderEmail_(req) {
@@ -10420,7 +10442,12 @@ function sendUserSelectionReminderEmail_(req) {
  *
  * Respeta horario laboral y no reenvía si la solicitud ya fue anulada/procesada.
  */
+/** Disparador (#A138: registra la corrida en REGISTRO PROCESOS). */
 function sendPendingConsultReminders() {
+  return _medRun_('Recordatorios de consulta', 'recordatorio_consulta', _sendPendingConsultRemindersRun_);
+}
+
+function _sendPendingConsultRemindersRun_() {
   if (!isWorkingHour()) return;
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -10478,6 +10505,7 @@ function sendPendingConsultReminders() {
   }
 
   console.log('Recordatorios de consulta enviados: ' + remindersSent + (remindersSent >= MAX_REMINDER_EMAILS_PER_RUN ? ' (CAP alcanzado)' : ''));
+  return remindersSent; // #A138
 }
 
 function processAdminReminders() {
@@ -13266,6 +13294,7 @@ function onOpen() {
     .addItem('16. Contactos para cambios de viaje', 'menuContactosCambios')
     .addItem('17. Unidad de negocio de cada persona', 'menuUnidadUsuarios')
     .addItem('18. Responsables de cada unidad (centros de costos de otra unidad)', 'menuResponsablesUnidad')
+    .addItem('19. Medición del uso: catálogo de tareas y nivel de cada persona', 'menuMedicionUso')
     .addToUi();
 }
 
@@ -14094,7 +14123,9 @@ function usuarios_listAll() {
   const idxCelular = headers.map(_normalizeHeader_).indexOf(USUARIOS_PHONE_HEADER);
   // #A135: la unidad de negocio de la persona (#A133), para verla y cambiarla desde el sidebar y el panel móvil.
   const idxUnidad = headers.map(_normalizeHeader_).indexOf(OU_USER_UNIT_HEADER);
-  const maxCol = Math.max(10, idxPasaporteFecha + 1, idxPasaporteFile + 1, idxFechaNac + 1, idxCelular + 1, idxUnidad + 1, 1);
+  // #A138: el nivel (OPERATIVO / DIRECTIVO) para la medición del uso.
+  const idxNivel = headers.map(_normalizeHeader_).indexOf(_normalizeHeader_(MED_LEVEL_HEADER));
+  const maxCol = Math.max(10, idxPasaporteFecha + 1, idxPasaporteFile + 1, idxFechaNac + 1, idxCelular + 1, idxUnidad + 1, idxNivel + 1, 1);
   const data = sheet.getRange(2, 1, lastRow - 1, maxCol).getValues();
   return data.filter(function(r) { return r[0]; }).map(function(r) {
     var passportDate = idxPasaporteFecha >= 0 ? String(r[idxPasaporteFecha] || '').trim() : '';
@@ -14122,7 +14153,8 @@ function usuarios_listAll() {
       // mano, el sidebar lo muestra para corregirlo.
       celular: idxCelular >= 0 ? _phoneCellToText_(r[idxCelular]) : '',
       // Tal como está escrita: si no es una unidad de «CDS vs UDEN», el sidebar lo avisa para corregirla.
-      unidadNegocio: idxUnidad >= 0 ? String(r[idxUnidad] == null ? '' : r[idxUnidad]).replace(/\s+/g, ' ').trim() : ''
+      unidadNegocio: idxUnidad >= 0 ? String(r[idxUnidad] == null ? '' : r[idxUnidad]).replace(/\s+/g, ' ').trim() : '',
+      nivel: idxNivel >= 0 ? _medCanonLevel_(r[idxNivel]) : ''
     };
   });
 }
@@ -14278,6 +14310,8 @@ function usuarios_create(data) {
 
     // Unidad de negocio (#A135): opcional; si viene, debe ser una unidad de «CDS vs UDEN». Se valida antes de escribir.
     const unitNew = _usuarioUnitFromPayload_(data);
+    // Nivel (#A138): opcional; OPERATIVO o DIRECTIVO.
+    const levelNew = _usuarioLevelFromPayload_(data);
 
     // Pre-construir lookup con el nuevo usuario inyectado para que cols H/I
     // se resuelvan correctamente cuando es su propio aprobador (su cédula
@@ -14301,6 +14335,7 @@ function usuarios_create(data) {
       celular: phone.value || undefined
     }, lookup);
     if (unitNew) _writeUsuarioUnit_(sheet, newRow, unitNew);
+    if (levelNew) _writeUsuarioLevel_(sheet, newRow, levelNew);
     SpreadsheetApp.flush();
     return { success: true, cedula: cedula };
   } finally {
@@ -14363,6 +14398,8 @@ function usuarios_update(originalCedula, data) {
   // Unidad de negocio (#A135): clave ausente = no tocar (un sidebar con la versión anterior); vacía = sin
   // unidad; con valor = debe ser una unidad de «CDS vs UDEN». Se valida antes de escribir.
   const unitUpdate = data.unidadNegocio !== undefined ? _usuarioUnitFromPayload_(data) : undefined;
+  // Nivel (#A138): misma regla, clave ausente = no tocar.
+  const levelUpdate = data.nivel !== undefined ? _usuarioLevelFromPayload_(data) : undefined;
 
   // Preservar el hash de PIN existente
   const existingPin = String(sheet.getRange(row, 10).getValue() || '').trim();
@@ -14393,6 +14430,7 @@ function usuarios_update(originalCedula, data) {
     celular: phoneUpdate
   }, lookup);
   if (unitUpdate !== undefined) _writeUsuarioUnit_(sheet, row, unitUpdate);
+  if (levelUpdate !== undefined) _writeUsuarioLevel_(sheet, row, levelUpdate);
   SpreadsheetApp.flush();
   return { success: true };
 }
@@ -14641,15 +14679,17 @@ function usuarios_bulkUpdate(payload) {
   if (!targetCedulas || !targetCedulas.length) throw new Error('No se seleccionaron usuarios.');
   if (!action) throw new Error('Acción no especificada.');
 
-  var validActions = ['setApprovers', 'addApprover', 'empresa', 'sede', 'centroCosto', 'unidadNegocio'];
+  var validActions = ['setApprovers', 'addApprover', 'empresa', 'sede', 'centroCosto', 'unidadNegocio', 'nivel'];
   if (validActions.indexOf(action) === -1) throw new Error('Acción inválida: ' + action);
 
   // Para acciones de propiedad simple, value no puede estar vacío
-  if (['empresa', 'sede', 'centroCosto', 'unidadNegocio'].indexOf(action) > -1 && !value) {
+  if (['empresa', 'sede', 'centroCosto', 'unidadNegocio', 'nivel'].indexOf(action) > -1 && !value) {
     throw new Error('El valor no puede estar vacío.');
   }
   // Unidad de negocio (#A135): una unidad de «CDS vs UDEN», escrita como allí.
   if (action === 'unidadNegocio') value = _usuarioUnitFromPayload_({ unidadNegocio: value });
+  // Nivel (#A138): OPERATIVO o DIRECTIVO.
+  if (action === 'nivel') value = _usuarioLevelFromPayload_({ nivel: value });
 
   var lookup = _buildCedulaLookup_(sheet);
 
@@ -14676,6 +14716,7 @@ function usuarios_bulkUpdate(payload) {
   var COL_I = 9; // Nombres Aprobadores (auto)
   var colMap = { empresa: 4, sede: 5, centroCosto: 6 };
   if (action === 'unidadNegocio') colMap.unidadNegocio = _ouEnsureUserUnitCol_(sheet);
+  if (action === 'nivel') colMap.nivel = _medEnsureLevelCol_(sheet);
 
   var affected = 0;
 
@@ -14709,7 +14750,8 @@ function usuarios_bulkUpdate(payload) {
       case 'empresa':
       case 'sede':
       case 'centroCosto':
-      case 'unidadNegocio': {
+      case 'unidadNegocio':
+      case 'nivel': {
         sheet.getRange(rowNumber, colMap[action]).setValue(value);
         break;
       }
@@ -14718,6 +14760,7 @@ function usuarios_bulkUpdate(payload) {
   });
 
   if (action === 'unidadNegocio') _OU_USER_UNITS_CACHE = null;
+  if (action === 'nivel') _medForgetLevels_();
   SpreadsheetApp.flush();
   return { affected: affected };
 }
@@ -15415,7 +15458,12 @@ var AUTO_BACKUP_RETENTION = 30;
  *
  * Instalar/quitar: setupBackupDiarioTrigger() / deleteBackupDiarioTrigger().
  */
+/** Disparador diario (#A138: registra la copia o la falla). */
 function backupDiarioAutomatico() {
+  return _medRun_('Respaldo diario', 'respaldo_diario', _backupDiarioAutomaticoRun_);
+}
+
+function _backupDiarioAutomaticoRun_() {
   var folderId = BACKUP_FOLDER_ID;
   if (!folderId) {
     console.error('backupDiarioAutomatico: BACKUP_FOLDER_ID no configurado; backup OMITIDO.');
@@ -15432,6 +15480,7 @@ function backupDiarioAutomatico() {
     // Retención best-effort: nunca debe hacer fallar el backup ya creado.
     try { _purgeOldAutoBackups_(folder, AUTO_BACKUP_RETENTION); }
     catch (ePurge) { console.warn('backupDiarioAutomatico: retención falló (no crítico): ' + ePurge); }
+    return 1; // #A138: una copia
   } catch (e) {
     console.error('backupDiarioAutomatico FALLÓ: ' + e);
     throw e; // re-lanzar → Google envía correo de error al dueño (visibilidad)
@@ -21095,7 +21144,15 @@ function _policyExpireHeld_() {
  * DISPARADOR (cada 2 horas): deniega las vencidas y le manda el resumen a quien
  * aprueba. Se instala con activarAprobacionesPolitica().
  */
+/** Disparador cada 2 h (#A138: registra la corrida si atendió algo). */
 function procesarAprobacionesPolitica() {
+  return _medRun_('Aprobaciones por la política', 'aprobaciones_politica', _procesarAprobacionesPoliticaRun_, function (r) {
+    var len = function (x) { return Array.isArray(x) ? x.length : (Number(x) || 0); };
+    return len(r.released) + len(r.unblocked) + len(r.expired) + len(r.listed) + (r.monthly ? 1 : 0);
+  });
+}
+
+function _procesarAprobacionesPoliticaRun_() {
   _resetPerExecutionCaches_();
   var expired = [];
   var lock = LockService.getScriptLock();
@@ -21550,7 +21607,7 @@ function _policyNoticeFor_(email) {
 function ackPolicyNotice(noticeId, currentUserEmail) {
   var email = String(currentUserEmail || '').toLowerCase().trim();
   var id = String(noticeId || '');
-  if (!email || [POLICY_NOTICE_ID, TRIP_CHANGE_NOTICE_ID].indexOf(id) === -1) return false;
+  if (!email || [POLICY_NOTICE_ID, TRIP_CHANGE_NOTICE_ID, MED_NOTICE_ID].indexOf(id) === -1) return false;
   if (_policyNoticeAcked_(email, id)) return true;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(POLICY_NOTICE_SHEET);
@@ -23976,4 +24033,444 @@ function mobileAdmin_run(email, token, fn, args) {
   var name = String(fn || '');
   if (!Object.prototype.hasOwnProperty.call(api, name)) throw new Error('Esa acción no está disponible en el panel móvil: ' + name);
   return api[name].apply(null, Array.isArray(args) ? args : []);
+}
+
+// =====================================================================
+// #A138 — MEDICIÓN DEL USO: TIEMPO ACTIVO, NIVEL DE CADA PERSONA, CATÁLOGO DE TAREAS Y PROCESOS AUTOMÁTICOS
+// =====================================================================
+// Pedido de David (30-nov-2026), igual para todas sus apps: que el próximo informe de logros salga de datos
+// medidos y no de lo que cada persona recuerda meses después. Decisiones de David del mismo día: dos entregas
+// (11 y 22-dic); el reporte va en Métricas (solo administradores); el detalle por persona lo ven solo Yurani,
+// Diego y David; sin encuestas («solo mediciones con lo que hay hoy»).
+//   - REGISTRO USO (oculta): una fila por envío de la app o del dashboard de costos: fecha, correo, nivel, rol,
+//     tipo, tarea, solicitud, segundos activos, veces y origen. El navegador cuenta solo con la pestaña a la
+//     vista y actividad en el último minuto. Nunca teclas, textos, pantallas ni nada fuera de la app. Se
+//     escribe con appendRow (atómico), sin el candado general y sin invalidar la caché del dashboard (#A89):
+//     si falla, nada más se entera. No se mide a nadie que no haya tocado «Entendido» en el aviso.
+//   - «Nivel» en USUARIOS (OPERATIVO o DIRECTIVO, como el formato del informe), al final y por nombre.
+//   - MEDICION TAREAS: el catálogo con los minutos de antes, su fuente y de dónde salen. Lo edita un
+//     administrador en la hoja; el menú 19 la crea y le agrega las tareas que falten sin tocar lo escrito.
+//   - REGISTRO PROCESOS (oculta): una fila por corrida de cada activador que hizo algo (casos, segundos, errores).
+// =====================================================================
+var MED_USE_SHEET = 'REGISTRO USO';
+var MED_USE_HEADERS = ['FECHA', 'CORREO', 'NIVEL', 'ROL', 'TIPO', 'TAREA', 'SOLICITUD', 'SEGUNDOS', 'VECES', 'ORIGEN'];
+var MED_PROC_SHEET = 'REGISTRO PROCESOS';
+var MED_PROC_HEADERS = ['FECHA', 'PROCESO', 'TAREA', 'CASOS', 'SEGUNDOS', 'ERRORES', 'DETALLE'];
+var MED_TASKS_SHEET = 'MEDICION TAREAS';
+var MED_TASKS_HEADERS = ['TAREA', 'NOMBRE', 'ROL', 'DÓNDE', 'MINUTOS ANTES', 'FUENTE ANTES', 'DE DÓNDE SALE', 'MINUTOS FUERA DE LA APP', 'FUENTE FUERA', 'NOTA'];
+var MED_NOTICE_ID = 'medicion-uso-2026-12';
+var MED_LEVEL_HEADER = 'Nivel';
+var MED_LEVELS = ['OPERATIVO', 'DIRECTIVO'];
+var MED_MAX_ENTRIES = 20;          // entradas por envío
+var MED_MAX_SECONDS_ENTRY = 1800;  // la app envía cada 5 min: más de 30 min en una entrada no es real
+var MED_MAX_SECONDS_CALL = 3600;
+var MED_MAX_TIMES = 50;
+var MED_MAX_CALLS_PER_MIN = 12;
+var MED_FLUSH_SECONDS = 300;       // cada cuánto envía la app lo acumulado
+var MED_LEVELS_CACHE_KEY = 'med_levels_v1';
+var MED_RETENTION_MONTHS = 13;     // el detalle por persona; los agregados del cierre no se borran (entrega 2)
+// Quién ve el detalle por persona (David, 30-nov: las mismas personas que la variación cotizado vs facturado).
+// Lista fija, como COSTS_VARIANCE_ALLOWED: ver el uso de cada persona no se da en una tabla de la hoja.
+var MED_DETAIL_ALLOWED = [
+  { email: 'yprieto@equitel.com.co', name: 'Yurani Prieto' },
+  { email: 'directorcompras@equitel.com.co', name: 'Diego Caballero' },
+  { email: 'dsanchez@equitel.com.co', name: 'David Sánchez' }
+];
+
+/**
+ * Las tareas que se pueden registrar (lista cerrada: el servidor ignora cualquier otra).
+ * rol: el de quien la hace; 'AUTO' = ADMINISTRADOR si es administrador, si no `otro`.
+ * admin: solo la registra un administrador. tipo: tiempo | veces | detenido | proceso | correo.
+ * antes / fuente / sale / fuera / fuenteFuera / nota: lo que el menú 19 escribe la primera vez en el catálogo.
+ */
+var MED_TASKS = [
+  { id: 'panel_solicitante', rol: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Panel del solicitante (sin una solicitud abierta)' },
+  { id: 'crear_solicitud', rol: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Crear una solicitud (formulario)',
+    nota: 'Antes, por correo: de 8 a 12 correos por solicitud entre solicitante, analista y aprobador (declarado, presentación de impacto de junio de 2026). Sin minutos.' },
+  { id: 'consultar_solicitud', rol: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Ver el detalle de una solicitud' },
+  { id: 'elegir_opcion', rol: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Elegir la opción de vuelo u hotel y describirla' },
+  { id: 'pedir_cambio', rol: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Pedir un cambio de viaje' },
+  { id: 'subir_soportes', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Subir soportes, facturas o pasaporte' },
+  { id: 'anular_solicitud', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'tiempo', donde: 'app', name: 'Anular una solicitud' },
+  { id: 'mis_aprobaciones', rol: 'APROBADOR', tipo: 'tiempo', donde: 'app', name: 'Aprobar o denegar en «Mis aprobaciones»' },
+  { id: 'votar_correo', rol: 'APROBADOR', tipo: 'correo', donde: 'correo', name: 'Aprobar o denegar desde el botón del correo',
+    nota: 'La página del voto no se mide (#A53): los casos salen de los votos registrados.' },
+  { id: 'decidir_excepcion', rol: 'DIRECCION', tipo: 'correo', donde: 'correo', name: 'Decidir una excepción a la política (CFO)',
+    nota: 'Control nuevo desde el 14-oct-2026: antes no se hacía. Los casos salen de las decisiones registradas.' },
+  { id: 'panel_compras', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Panel del área de compras (sin una solicitud abierta)' },
+  { id: 'revisar_solicitud', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Revisar el detalle de una solicitud' },
+  { id: 'registrar_solicitud', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Crear o cambiar una solicitud a nombre de otra persona' },
+  { id: 'cargar_opciones', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Cargar las opciones de vuelo u hotel' },
+  { id: 'confirmar_costos', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Confirmar los costos' },
+  { id: 'registrar_reserva', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Registrar la reserva' },
+  { id: 'revisar_cambio', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Revisar un cambio de viaje' },
+  { id: 'preaprobacion', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Ver lo que espera la preaprobación' },
+  { id: 'metricas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Métricas' },
+  { id: 'solicitud_completa_compras', rol: 'ADMINISTRADOR', tipo: 'resumen', donde: 'app y fuera', name: 'Gestionar una solicitud completa (área de compras)',
+    antes: 150, fuente: 'DECLARADO', sale: 'La analista de compras, abril de 2026 (presentación de impacto de junio de 2026): 150 min por correo y 20 min con la plataforma.',
+    fuera: 5, fuenteFuera: 'DECLARADO', nota: 'Ahora = el tiempo medido en la app en las tareas del área de compras de esa solicitud + los minutos fuera de la app (Aviatur: «máximo 5 minutos», abril de 2026). No la registra la app: la arma el cierre del mes.' },
+  { id: 'dashboard_costos', rol: 'AUTO', otro: 'DIRECCION', tipo: 'tiempo', donde: 'dashboard', name: 'Dashboard de costos' },
+  { id: 'reporte_excel_unidad', rol: 'AUTO', otro: 'DIRECCION', tipo: 'veces', donde: 'dashboard', name: 'Descargar el reporte en Excel de una unidad' },
+  { id: 'descargar_csv', rol: 'AUTO', otro: 'DIRECCION', tipo: 'veces', donde: 'dashboard', name: 'Descargar un CSV del dashboard de costos' },
+  // Datos que la app no dejó pasar (errores evitados): cuántas veces, sin el dato.
+  { id: 'detenido_ciudad', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Ciudad que no está en la lista' },
+  { id: 'detenido_fechas', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Fechas del viaje que no cuadran' },
+  { id: 'detenido_ot', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Orden de trabajo mal escrita' },
+  { id: 'detenido_nacimiento', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Falta o está mal la fecha de nacimiento' },
+  { id: 'detenido_celular', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Celular mal escrito' },
+  { id: 'detenido_pasaporte', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Falta el pasaporte en un viaje internacional' },
+  { id: 'detenido_otra_unidad', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Centro de costos de una unidad sin responsable' },
+  { id: 'detenido_costo', rol: 'ADMINISTRADOR', admin: true, tipo: 'detenido', donde: 'app', name: 'Costo mal digitado (decimales o menos de $10.000)' },
+  // Procesos automáticos (los registra el servidor, no la app).
+  { id: 'recordatorio_aprobacion', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Recordarle a un aprobador lo que tiene pendiente',
+    nota: 'Reemplaza escribirle o llamar al aprobador. Casos = correos de recordatorio enviados.' },
+  { id: 'recordatorio_seleccion', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Recordarle al viajero que elija su opción' },
+  { id: 'recordatorio_consulta', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Recordatorio de consulta pendiente' },
+  { id: 'aprobaciones_politica', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Resumen al CFO, vencimientos, órdenes de trabajo e informe mensual' },
+  { id: 'respaldo_diario', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Copia de respaldo diaria de la hoja' },
+  { id: 'limpieza_semanal', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático', name: 'Limpieza de sesiones y contadores vencidos' },
+  { id: 'rastreo_precios', rol: 'SISTEMA', tipo: 'proceso', donde: 'automático (proyecto aparte)', name: 'Buscar el precio del vuelo en Google Flights',
+    nota: 'Lo cuenta el proyecto del rastreo en «COMPARATIVO ESTADO» (CONTEO POR MES).' }
+];
+var MED_TASKS_BY_ID = (function () { var o = {}; MED_TASKS.forEach(function (t) { o[t.id] = t; }); return o; })();
+
+function _medEnabled_() {
+  return String(getConfig_('MEDICION_ACTIVA', 'true')).toLowerCase() !== 'false';
+}
+
+/** Lo que necesita la app al entrar (bootstrap) y el dashboard de costos. */
+function _medInfoFor_(email) {
+  var e = String(email || '').toLowerCase().trim();
+  if (!_medEnabled_() || !e) return { enabled: false };
+  var acked = false;
+  try { acked = _medNoticeAcked_(e); } catch (err) { acked = false; }
+  return {
+    enabled: true, noticeId: MED_NOTICE_ID, showNotice: !acked, flushSeconds: MED_FLUSH_SECONDS,
+    detailViewers: MED_DETAIL_ALLOWED.map(function (p) { return p.name; }), retentionMonths: MED_RETENTION_MONTHS
+  };
+}
+
+/** ¿Ya tocó «Entendido» en el aviso de medición? Se guarda en la caché solo el sí (el no se vuelve a leer). */
+function _medNoticeAcked_(email) {
+  var key = 'med_ack_' + email;
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); if (cache.get(key)) return true; } catch (e) { cache = null; }
+  var acked = _policyNoticeAcked_(email, MED_NOTICE_ID);
+  if (acked && cache) { try { cache.put(key, '1', 21600); } catch (e) { /* no crítico */ } }
+  return acked;
+}
+
+/** Hoja de registro: la crea oculta si falta (si otra ejecución la creó al mismo tiempo, usa esa). */
+function _medSheet_(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(name);
+  if (sheet) return sheet;
+  try {
+    sheet = ss.insertSheet(name);
+  } catch (e) {
+    sheet = ss.getSheetByName(name);
+    if (sheet) return sheet;
+    throw e;
+  }
+  sheet.appendRow(headers);
+  try { sheet.setFrozenRows(1); } catch (e) { /* no crítico */ }
+  try { sheet.hideSheet(); } catch (e) { /* no crítico */ }
+  try { sheet.protect().setDescription('La escribe la plataforma (#A138, medición del uso). No editar.').setWarningOnly(true); } catch (e) { /* no crítico */ }
+  return sheet;
+}
+
+/** Columna «Nivel» de USUARIOS (1-based) o -1. */
+function _medLevelCol_(sheet) {
+  if (!sheet || sheet.getLastColumn() < 1) return -1;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(_normalizeHeader_);
+  var idx = headers.indexOf(_normalizeHeader_(MED_LEVEL_HEADER));
+  return idx >= 0 ? idx + 1 : -1;
+}
+
+function _medEnsureLevelCol_(sheet) {
+  var col = _medLevelCol_(sheet);
+  if (col > 0) return col;
+  col = sheet.getLastColumn() + 1;
+  if (sheet.getMaxColumns() < col) sheet.insertColumnsAfter(sheet.getMaxColumns(), col - sheet.getMaxColumns());
+  sheet.getRange(1, col).setValue(MED_LEVEL_HEADER).setFontWeight('bold')
+    .setNote('#A138: OPERATIVO o DIRECTIVO, como en el formato del informe de logros. Separa las horas de cada nivel en la medición del uso. Lo mantiene un administrador (Gestión de Usuarios o el menú 19).');
+  return col;
+}
+
+/** OPERATIVO / DIRECTIVO de un texto ('' si no es ninguno). */
+function _medCanonLevel_(v) {
+  var s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!s) return '';
+  if (s.indexOf('DIRECT') === 0) return 'DIRECTIVO';
+  if (s.indexOf('OPERAT') === 0) return 'OPERATIVO';
+  return '';
+}
+
+/** El nivel que manda un formulario: '' si viene vacío; OPERATIVO o DIRECTIVO; o un error para la persona. */
+function _usuarioLevelFromPayload_(data) {
+  var raw = String(data && data.nivel != null ? data.nivel : '').trim();
+  if (!raw) return '';
+  var canon = _medCanonLevel_(raw);
+  if (!canon) throw new Error('El nivel debe ser Operativo o Directivo.');
+  return canon;
+}
+
+/** Escribe el nivel de una fila de USUARIOS (vacío = sin nivel). La columna se crea solo si hay algo que escribir. */
+function _writeUsuarioLevel_(sheet, row, level) {
+  var col = level ? _medEnsureLevelCol_(sheet) : _medLevelCol_(sheet);
+  if (col > 0) sheet.getRange(row, col).setValue(level || '');
+  _medForgetLevels_();
+}
+
+function _medForgetLevels_() {
+  try { CacheService.getScriptCache().remove(MED_LEVELS_CACHE_KEY); } catch (e) { /* no crítico */ }
+}
+
+/** { correo: nivel } de USUARIOS. Se guarda 10 min en la caché (los cambios desde el sidebar la borran). */
+function _medLevels_() {
+  var cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    var hit = cache.get(MED_LEVELS_CACHE_KEY);
+    if (hit) return JSON.parse(hit);
+  } catch (e) { cache = null; }
+  var out = {};
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_USUARIOS);
+  var col = _medLevelCol_(sheet);
+  if (sheet && col > 0 && sheet.getLastRow() >= 2) {
+    var n = sheet.getLastRow() - 1;
+    var emails = sheet.getRange(2, 3, n, 1).getValues();
+    var levels = sheet.getRange(2, col, n, 1).getValues();
+    for (var i = 0; i < n; i++) {
+      var em = String(emails[i][0] || '').toLowerCase().trim();
+      var lv = _medCanonLevel_(levels[i][0]);
+      if (em && lv && !out[em]) out[em] = lv;
+    }
+  }
+  if (cache) { try { cache.put(MED_LEVELS_CACHE_KEY, JSON.stringify(out), 600); } catch (e) { /* demasiado grande: se lee cada vez */ } }
+  return out;
+}
+
+function _medLevelOf_(email) {
+  try { return _medLevels_()[String(email || '').toLowerCase().trim()] || ''; }
+  catch (e) { return ''; }
+}
+
+/** Máximo MED_MAX_CALLS_PER_MIN envíos por minuto y persona. Si la caché falla, se deja pasar. */
+function _medRateOk_(email) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = 'med_rl_' + email + '_' + Math.floor(Date.now() / 60000);
+    var n = Number(cache.get(key) || 0);
+    if (n >= MED_MAX_CALLS_PER_MIN) return false;
+    cache.put(key, String(n + 1), 120);
+  } catch (e) { /* sin caché no se limita */ }
+  return true;
+}
+
+/**
+ * Guarda lo que mandó la app: { entries: [{ task, requestId, seconds, times }], origin }.
+ * Nunca confía en el cliente: la persona es la de la sesión, el nivel sale de USUARIOS y el rol de la tarea;
+ * una tarea que no está en MED_TASKS (o de administrador, si no lo es) se ignora; los segundos tienen tope.
+ * Devuelve { saved, dropped } o { saved: 0, reason }.
+ */
+function logWork(payload, currentUserEmail) {
+  var email = String(currentUserEmail || '').toLowerCase().trim();
+  if (!email || !_medEnabled_()) return { saved: 0, reason: 'off' };
+  if (!_medNoticeAcked_(email)) return { saved: 0, reason: 'notice' };
+  if (!_medRateOk_(email)) return { saved: 0, reason: 'rate' };
+  var list = payload && Array.isArray(payload.entries) ? payload.entries.slice(0, MED_MAX_ENTRIES) : [];
+  var origin = payload && payload.origin === 'dashboard' ? 'dashboard' : 'app';
+  var isAdmin = isUserAnalyst(email);
+  var level = _medLevelOf_(email);
+  var now = new Date();
+  var total = 0;
+  var rows = [];
+  var dropped = 0;
+  list.forEach(function (e) {
+    var task = e && MED_TASKS_BY_ID[String(e.task || '')];
+    if (!task || ['tiempo', 'veces', 'detenido'].indexOf(task.tipo) === -1 || (task.admin && !isAdmin)) { dropped++; return; }
+    var secs = task.tipo === 'tiempo' ? Math.max(0, Math.min(MED_MAX_SECONDS_ENTRY, Math.round(Number(e.seconds) || 0))) : 0;
+    if (total + secs > MED_MAX_SECONDS_CALL) secs = Math.max(0, MED_MAX_SECONDS_CALL - total);
+    var times = Math.max(0, Math.min(MED_MAX_TIMES, Math.round(Number(e.times) || 0)));
+    if (!secs && !times) { dropped++; return; }
+    total += secs;
+    var req = String(e.requestId || '').trim().toUpperCase();
+    if (!/^SOL-\d{1,8}$/.test(req)) req = '';
+    var role = task.rol === 'AUTO' ? (isAdmin ? 'ADMINISTRADOR' : task.otro) : task.rol;
+    rows.push([now, email, level, role, task.tipo, task.id, req, secs, times, origin]);
+  });
+  if (!rows.length) return { saved: 0, dropped: dropped };
+  var sheet = _medSheet_(MED_USE_SHEET, MED_USE_HEADERS);
+  rows.forEach(function (r) { sheet.appendRow(r); });
+  return { saved: rows.length, dropped: dropped };
+}
+
+/** Deja una fila en REGISTRO PROCESOS. Nunca lanza: medir no puede hacer fallar un activador. */
+function _medLogProcess_(proceso, tarea, casos, segundos, errores, detalle) {
+  try {
+    if (!_medEnabled_()) return;
+    _medSheet_(MED_PROC_SHEET, MED_PROC_HEADERS).appendRow([new Date(), proceso, tarea, casos, segundos, errores, String(detalle || '').slice(0, 500)]);
+  } catch (e) {
+    console.warn('Medición (#A138): no se pudo registrar el proceso ' + proceso + ': ' + e);
+  }
+}
+
+/**
+ * Corre un activador y registra la corrida si hizo algo o falló. `count(res)` dice cuántos casos atendió
+ * (por defecto, el número que devuelve). Devuelve lo mismo que el activador y vuelve a lanzar su error, así
+ * Google sigue avisando las fallas como antes.
+ */
+function _medRun_(proceso, tarea, fn, count) {
+  var t0 = Date.now();
+  var res;
+  var err = null;
+  try {
+    res = fn();
+    return res;
+  } catch (e) {
+    err = e;
+    throw e;
+  } finally {
+    try {
+      var casos = 0;
+      if (!err && res !== undefined) casos = count ? Number(count(res)) || 0 : (typeof res === 'number' ? res : 0);
+      if (err || casos > 0) {
+        var detail = err ? String(err && err.message ? err.message : err) : (res && typeof res === 'object' ? JSON.stringify(res) : '');
+        _medLogProcess_(proceso, tarea, casos, Math.round((Date.now() - t0) / 1000), err ? 1 : 0, detail);
+      }
+    } catch (eLog) { console.warn('Medición (#A138): ' + eLog); }
+  }
+}
+
+/** Siembra el catálogo: crea MEDICION TAREAS si falta y agrega las tareas que no estén, sin tocar lo escrito. */
+function _medSeedCatalog_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(MED_TASKS_SHEET);
+  var created = false;
+  if (!sheet) {
+    sheet = ss.insertSheet(MED_TASKS_SHEET);
+    sheet.appendRow(MED_TASKS_HEADERS);
+    try { sheet.setFrozenRows(1); } catch (e) { /* no crítico */ }
+    try { sheet.getRange(1, 1, 1, MED_TASKS_HEADERS.length).setFontWeight('bold'); } catch (e) { /* no crítico */ }
+    try {
+      sheet.getRange(1, 5).setNote('Minutos que tomaba la tarea antes de la plataforma. Vacío = no hay dato: las horas liberadas de esa tarea salen vacías.');
+      sheet.getRange(1, 6).setNote('CRONOMETRADO (10 casos o más, con fecha), DECLARADO (lo dijo la persona; poner su rol y la fecha), ESTIMADO o SIN DATO.');
+    } catch (e) { /* no crítico */ }
+    created = true;
+  }
+  var have = {};
+  if (sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().forEach(function (r) { have[String(r[0] || '').trim()] = true; });
+  }
+  var added = 0;
+  MED_TASKS.forEach(function (t) {
+    if (have[t.id]) return;
+    sheet.appendRow([t.id, t.name, t.rol === 'AUTO' ? 'ADMINISTRADOR / ' + t.otro : t.rol, t.donde || '',
+      t.antes === undefined ? '' : t.antes, t.fuente || (t.antes === undefined ? 'SIN DATO' : ''), t.sale || '',
+      t.fuera === undefined ? '' : t.fuera, t.fuenteFuera || '', t.nota || '']);
+    added++;
+  });
+  return { created: created, added: added, total: MED_TASKS.length };
+}
+
+/**
+ * Propuesta de nivel para quien no tiene: DIRECTIVO = Gerencia General, Dirección de Cadena de Suministro, el CFO
+ * (quien aprueba la política), los responsables de unidad y quienes tienen acceso al dashboard de costos (MISC);
+ * OPERATIVO = quien no aprueba los viajes de nadie. Quedan sin proponer los jefes directos que no están en esas
+ * listas: su nivel lo decide un administrador. Nunca cambia un nivel ya escrito.
+ */
+function _medProposeLevels_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_USUARIOS);
+  if (!sheet || sheet.getLastRow() < 2) return { col: -1, already: 0, proposals: [], undecided: [] };
+  var directive = {};
+  var add = function (e, why) { e = String(e || '').toLowerCase().trim(); if (e.indexOf('@') > 0 && !directive[e]) directive[e] = why; };
+  add(CEO_EMAIL, 'Gerencia General');
+  add(DIRECTOR_EMAIL, 'Dirección de Cadena de Suministro');
+  try { add(_policyApprovalConfig_().email, 'aprueba la política (CFO)'); } catch (e) { /* sin configuración */ }
+  try { _ouReadTable_().rows.forEach(function (r) { add(r.email, 'responsable de unidad'); }); } catch (e) { /* sin tabla */ }
+  try { _csLoadAccessTable_().entries.forEach(function (r) { add(r.email, 'acceso al dashboard de costos'); }); } catch (e) { /* sin tabla */ }
+  var col = _medLevelCol_(sheet);
+  var n = sheet.getLastRow() - 1;
+  var data = sheet.getRange(2, 1, n, Math.max(9, col)).getValues();
+  var approvers = {};
+  data.forEach(function (r) {
+    String(r[7] || '').toLowerCase().split(/[\s,;]+/).forEach(function (e) { if (e.indexOf('@') > 0) approvers[e] = (approvers[e] || 0) + 1; });
+  });
+  var already = 0;
+  var proposals = [];
+  var undecided = [];
+  data.forEach(function (r, i) {
+    var email = String(r[2] || '').toLowerCase().trim();
+    if (!String(r[0] || '').trim()) return;
+    if (col > 0 && _medCanonLevel_(r[col - 1])) { already++; return; }
+    if (directive[email]) proposals.push({ row: i + 2, level: 'DIRECTIVO', why: directive[email], name: String(r[1] || '').trim() });
+    else if (!approvers[email]) proposals.push({ row: i + 2, level: 'OPERATIVO', why: 'no aprueba viajes de nadie', name: String(r[1] || '').trim() });
+    else undecided.push({ row: i + 2, name: String(r[1] || '').trim(), team: approvers[email] });
+  });
+  undecided.sort(function (a, b) { return b.team - a.team; });
+  return { col: col, already: already, proposals: proposals, undecided: undecided };
+}
+
+/** Escribe las propuestas, solo en celdas vacías. */
+function _medWriteLevels_(proposals) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_USUARIOS);
+  var created = _medLevelCol_(sheet) < 0;
+  var col = _medEnsureLevelCol_(sheet);
+  var written = 0;
+  proposals.forEach(function (p) {
+    var cell = sheet.getRange(p.row, col);
+    if (_medCanonLevel_(cell.getValue())) return;
+    cell.setValue(p.level);
+    written++;
+  });
+  _medForgetLevels_();
+  return { col: col, created: created, written: written };
+}
+
+/** Menú 19: crea el catálogo y los registros, y propone el nivel de cada persona (pregunta antes de escribir). */
+function menuMedicionUso() {
+  var ui = SpreadsheetApp.getUi();
+  try {
+    _requireAnalyst_();
+    var seed = _medSeedCatalog_();
+    _medSheet_(MED_USE_SHEET, MED_USE_HEADERS);
+    _medSheet_(MED_PROC_SHEET, MED_PROC_HEADERS);
+    var p = _medProposeLevels_();
+    var dir = p.proposals.filter(function (x) { return x.level === 'DIRECTIVO'; });
+    var lines = [
+      'Catálogo «' + MED_TASKS_SHEET + '»: ' + (seed.created ? 'creado con ' + seed.added + ' tareas.' : (seed.added ? seed.added + ' tareas nuevas agregadas al final.' : 'al día (' + seed.total + ' tareas).')) +
+        ' Los minutos de antes se escriben ahí, con su fuente y de dónde salen.',
+      'Registros ocultos: «' + MED_USE_SHEET + '» (tiempo en la app) y «' + MED_PROC_SHEET + '» (procesos automáticos).',
+      'La medición está ' + (_medEnabled_() ? 'activa' : 'APAGADA (propiedad MEDICION_ACTIVA = false)') + '. A cada persona le sale un aviso al entrar; no se le mide hasta que toque «Entendido».',
+      '',
+      'Nivel de cada persona (columna «' + MED_LEVEL_HEADER + '» de USUARIOS' + (p.col > 0 ? ', ' + _csColumnLetter_(p.col) : ', se crea al final') + '): ya tienen ' + p.already + '.',
+      'Se propone DIRECTIVO para ' + dir.length + ' y OPERATIVO para ' + (p.proposals.length - dir.length) + ' (no aprueban viajes de nadie).'
+    ];
+    dir.slice(0, 20).forEach(function (x) { lines.push('   • ' + x.name + ' (' + x.why + ')'); });
+    if (p.undecided.length) {
+      lines.push('Sin proponer ' + p.undecided.length + ' jefes directos que no están en esas listas: elija su nivel en Gestión de Usuarios (filtro «Sin nivel»):');
+      lines.push('   ' + p.undecided.slice(0, 40).map(function (x) { return x.name + ' (' + x.team + ')'; }).join(', ') + (p.undecided.length > 40 ? '…' : '') + '.');
+    }
+    if (!p.proposals.length) { ui.alert('Medición del uso', lines.join('\n'), ui.ButtonSet.OK); return; }
+    lines.push('');
+    lines.push('¿Escribir las ' + p.proposals.length + ' propuestas? Solo se llenan celdas vacías; lo escrito no se toca.');
+    if (ui.alert('Medición del uso', lines.join('\n'), ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+    var w = _medWriteLevels_(p.proposals);
+    ui.alert('Medición del uso', 'Listo: ' + w.written + ' personas con su nivel en la columna ' + _csColumnLetter_(w.col) + (w.created ? ' (nueva)' : '') + '.', ui.ButtonSet.OK);
+  } catch (e) {
+    console.error('menuMedicionUso: ' + (e && e.stack ? e.stack : e));
+    ui.alert('Error', String(e && e.message ? e.message : e), ui.ButtonSet.OK);
+  }
+}
+
+// ---------- dashboard de costos (#A138): misma puerta que lo demás (dispatch valida la sesión) ----------
+function costsDashboard_getMeasurement(payload) {
+  return dispatch('getMeasurementInfo', payload || {});
+}
+function costsDashboard_ackMeasurement(payload) {
+  return dispatch('ackPolicyNotice', Object.assign({}, payload || {}, { noticeId: MED_NOTICE_ID }));
+}
+function costsDashboard_logWork(payload) {
+  return dispatch('logWork', Object.assign({}, payload || {}, { origin: 'dashboard' }));
 }

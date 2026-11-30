@@ -194,6 +194,19 @@ export interface PolicyNotice {
   expiryDays: number;
 }
 
+/**
+ * #A138: medición del uso (bootstrap). enabled = el servidor mide; showNotice = falta el «Entendido» del aviso
+ * (hasta entonces la app no mide nada). detailViewers = quién ve el detalle por persona (para el aviso).
+ */
+export interface MeasurementInfo {
+  enabled: boolean;
+  noticeId?: string;
+  showNotice?: boolean;
+  flushSeconds?: number;
+  detailViewers?: string[];
+  retentionMonths?: number;
+}
+
 /** #A100: lo que el servidor le dice al formulario sobre la aprobación por política (getFormBootstrap). */
 export interface PolicyApprovalInfo {
   enabled: boolean;

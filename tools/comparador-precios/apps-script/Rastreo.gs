@@ -734,7 +734,41 @@ function rpEscribirFila_(hoja, fila) {
   }));
 }
 
+/**
+ * Conteo por mes (#A138, medición del uso): { 'AAAA-MM': { corridas, ok, error, sin_resultados, sin_aeropuerto,
+ * transitorias, sin_cupo, tope_diario, clave_invalida, sin_configurar } }. Vive en la fila «CONTEO POR MES» de esta
+ * misma pestaña (el rastreo sigue escribiendo solo sus dos pestañas). Se guardan los últimos 15 meses.
+ */
+var RP_CONTEO_FILA = 'CONTEO POR MES';
+var RP_CONTEO_MESES = 15;
+
+function rpLeerConteo_(estado) {
+  try {
+    if (!estado || estado.getLastRow() < 1) return {};
+    var filas = estado.getRange(1, 1, estado.getLastRow(), 2).getValues();
+    for (var i = 0; i < filas.length; i++) {
+      if (String(filas[i][0]).trim() === RP_CONTEO_FILA) {
+        var c = JSON.parse(String(filas[i][1] || '{}'));
+        return c && typeof c === 'object' ? c : {};
+      }
+    }
+  } catch (e) { /* ilegible: se empieza de nuevo */ }
+  return {};
+}
+
+/** Suma lo de esta corrida al mes en curso. */
+function rpSumarConteo_(conteo, corrida) {
+  var mes = rpHoy_().slice(0, 7);
+  var m = conteo[mes] || (conteo[mes] = {});
+  Object.keys(corrida).forEach(function(k) { if (corrida[k]) m[k] = (m[k] || 0) + corrida[k]; });
+  var meses = Object.keys(conteo).sort();
+  while (meses.length > RP_CONTEO_MESES) delete conteo[meses.shift()];
+  return conteo;
+}
+
 function rpEscribirEstado_(estado, datos) {
+  // #A138: el conteo por mes se conserva aunque quien escriba el estado no lo traiga.
+  var conteo = datos.conteo !== undefined ? datos.conteo : rpLeerConteo_(estado);
   var filas = [
     ['ULTIMA EJECUCION', new Date()],
     ['ESTADO', datos.estado],
@@ -748,6 +782,7 @@ function rpEscribirEstado_(estado, datos) {
     ['VENDEDORES', datos.vendedores || 'no'],
     ['CADA (MINUTOS)', RP_MINUTOS]
   ];
+  if (conteo && Object.keys(conteo).length) filas.push([RP_CONTEO_FILA, JSON.stringify(conteo)]);
   estado.clearContents();
   estado.getRange(1, 1, filas.length, 2).setValues(filas);
 }
@@ -771,9 +806,14 @@ function rpEjecutar_(ahoraMs) {
   var abierto = rpAbrir_(cfg);
   var tabs = rpPestanas_(abierto.ss);
   var info = { inicio: cfg.inicio, fin: cfg.fin, vendedores: cfg.vendedores, buscadas: 0, pendientes: 0, quedan: null };
+  // #A138: lo de esta corrida, para el conteo por mes (búsquedas que funcionan, fallan o no se pudieron hacer).
+  var corrida = { corridas: 1 };
+  var porEstado = { 'SIN CUPO': 'sin_cupo', 'TOPE DIARIO': 'tope_diario', 'CLAVE INVALIDA': 'clave_invalida', 'SIN CONFIGURAR': 'sin_configurar' };
   var terminar = function(estado, detalle) {
     info.estado = estado;
     info.detalle = detalle;
+    if (porEstado[estado]) corrida[porEstado[estado]] = 1;
+    info.conteo = rpSumarConteo_(rpLeerConteo_(tabs.estado), corrida);
     rpEscribirEstado_(tabs.estado, info);
     console.log('rastrearPrecios: ' + estado + (detalle ? ' — ' + detalle : '') + ' · buscadas ' + info.buscadas + ', pendientes ' + info.pendientes);
     return info;
@@ -810,10 +850,13 @@ function rpEjecutar_(ahoraMs) {
       if (e.tipo === 'CLAVE') return terminar('CLAVE INVALIDA', e.message);
       if (e.tipo === 'CUPO') return terminar('SIN CUPO', e.message);
       // Transitorio: no se escribe nada y se reintenta en la siguiente ejecución.
+      corrida.transitorias = (corrida.transitorias || 0) + 1;
       console.warn('rastrearPrecios: ' + candidatos[i].id + ' ' + candidatos[i].momento + ': ' + e.message);
       continue;
     }
     rpEscribirFila_(tabs.hoja, fila);
+    var res = String(fila['RESULTADO'] || '').toLowerCase();
+    if (res) corrida[res] = (corrida[res] || 0) + 1;
     info.buscadas++;
     info.pendientes--;
     gastadas += fila['CONSULTAS'] || 0;

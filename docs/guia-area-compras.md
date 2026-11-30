@@ -290,6 +290,16 @@ Desde noviembre de 2026 (pedido de Yurani) la plataforma sabe **a qué unidad pe
 
 Si un viajero dice que su unidad está mal, se corrige en la columna `Unidad de negocio` de USUARIOS; las solicitudes nuevas ya salen con la correcta.
 
+### 3.17 Medición del uso (#A138)
+
+Desde el 30-nov-2026 (pedido de David) la plataforma mide **cuánto tiempo toma cada tarea**, para que los informes de ahorro salgan de datos medidos y no de lo que cada uno recuerda:
+
+- La primera vez que alguien entra (también usted) sale el aviso **«Medimos cuánto tiempo ahorra la plataforma»**. Hasta que toca **Entendido**, no se mide nada de esa persona. La constancia queda en la hoja CONSTANCIA AVISOS.
+- Cada pantalla es una tarea: el panel, el detalle de una solicitud, *Cargar opciones*, *Confirmar costos*, *Registrar reserva*, *Revisar cambio*, *Métricas*… Cuenta **solo con la pestaña a la vista y si hubo actividad en el último minuto**; si hay una ventana encima del detalle, el tiempo es de la ventana. No se guarda lo que se escribe ni lo que se ve.
+- También cuenta, sin el dato, cuántas veces el formulario **no dejó pasar** algo mal escrito (una OT, una fecha, una ciudad, un costo con decimales): son errores evitados.
+- El tiempo fuera de la plataforma (Aviatur, la página de la aerolínea, correos, llamadas) no se puede medir: queda declarado en el catálogo `MEDICION TAREAS`.
+- Los informes van **por nivel y rol**. El detalle por persona lo ven solo Yurani Prieto, Diego Caballero y David Sánchez. El detalle se guarda 13 meses.
+
 ---
 ## 4. Capacidades exclusivas de SUPERADMIN
 
@@ -324,7 +334,7 @@ El cambio aplica **inmediatamente** (no requiere redeploy). Si quitas a alguien,
 | **Unidades** | Quién responde por cada unidad de negocio (aprueba los viajes que otras unidades le cargan, #A133), con las personas que más aprobaron sus viajes como sugerencia. Lo ven todos los administradores; lo cambian solo Yurani Prieto y David Sánchez (#A135). |
 | **Anomalías** | Diagnóstico: correos no corporativos, usuarios sin aprobador, aprobadores huérfanos (cédula no existe en USUARIOS). |
 | **Reemplazar** | Si un aprobador sale de la empresa: reemplazar su cédula por la de otro en TODOS los usuarios que lo tienen como aprobador. Vista previa antes de aplicar. |
-| **Ed. Masiva** | Cambios masivos: asignar/agregar aprobador, cambiar empresa/sede/CC o unidad de negocio a un grupo filtrado de usuarios (filtro «Sin unidad» para los que no la tienen). |
+| **Ed. Masiva** | Cambios masivos: asignar/agregar aprobador, cambiar empresa/sede/CC, unidad de negocio o nivel a un grupo filtrado de usuarios (filtros «Sin unidad» y «Sin nivel» para los que no los tienen). |
 | **Duplicados** | Detecta filas con cédula, correo, o nombre repetido. Compara cada grupo lado-a-lado (datos + estado del PIN) y elimina las que sobran. |
 
 #### 6.1.bis Comportamiento del formulario "Nuevo / Editar usuario"
@@ -338,6 +348,8 @@ El formulario tiene tres ayudas integradas para evitar errores típicos al gesti
 - **Sugerencias de nombre filtradas por Maestro RH** — El campo "Nombre" autocompleta con personas del Maestro RH, pero excluye automáticamente a las que ya están en USUARIOS. Así, al crear un nuevo usuario, las sugerencias muestran solo empleados aún no registrados.
 
 - **Confirmación visual tras crear** — Después de guardar un usuario nuevo, el listado se refresca automáticamente, hace scroll hasta la fila del nuevo usuario y la resalta con un fondo amarillo durante 3 segundos. Te indica visualmente que quedó registrado.
+
+- **Nivel** (#A138) — Operativo o Directivo (gerente, director o jefe de unidad), para separar las horas de cada nivel en la medición del uso. Al editar solo se guarda si lo cambias. El **menú 19** lo propone para quien no lo tiene.
 
 - **Unidad de negocio** (#A135) — Lista con las unidades de «CDS vs UDEN». Al editar solo se guarda si la cambias; si la escrita en la hoja no es una de la lista, el formulario lo avisa en rojo. Vacía, el portal se la pregunta a la persona la primera vez que es primer pasajero.
 ## 6. Validaciones en los formularios

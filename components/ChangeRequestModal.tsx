@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { useWorkTask } from '../utils/workTime';
 import { RequestStatus, TravelRequest } from '../types';
 import { gasService } from '../services/gasService';
 import { hasSavedReservation } from '../utils/changeWindow';
@@ -18,6 +19,8 @@ interface ChangeRequestModalProps {
 type Step = 'initial' | 'confirmDeny' | 'parentDecision' | 'processing' | 'error';
 
 export const ChangeRequestModal: React.FC<ChangeRequestModalProps> = ({ request, onClose, onSuccess }) => {
+  // #A138: medición del uso (tiempo activo mientras esta pantalla está abierta).
+  useWorkTask('revisar_cambio', request.requestId);
   // #A109: confirmar la reserva por partes de la original, en su propia ventana encima de esta.
   const [confirmingParent, setConfirmingParent] = useState(false);
   const [parentConfirmed, setParentConfirmed] = useState(false);

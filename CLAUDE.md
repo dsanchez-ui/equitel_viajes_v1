@@ -31,7 +31,7 @@ archivos; Gmail para notificaciones.
    sintaxis del backend + paridad del validador de OT + reglas de fecha de
    nacimiento, de celular, de costos, de aerolínea/canal y de tarifa + estadísticas de compra +
    facturas por cerrar y por revisar + aprobación del CFO por la política + informe mensual +
-   rastreo de precios + velocidad y análisis de ahorro + cambios de viaje + avisos a los aprobadores, «Mis aprobaciones» y la línea de tiempo + soporte del costo + desglose del presupuesto con OT + reporte en Excel de una unidad + centros de costos de otra unidad + administración de usuarios y panel móvil + enlaces con dominio + manuales publicados + build + un solo archivo JavaScript con su `version.json`). Debe salir en verde.
+   rastreo de precios + velocidad y análisis de ahorro + cambios de viaje + avisos a los aprobadores, «Mis aprobaciones» y la línea de tiempo + soporte del costo + desglose del presupuesto con OT + reporte en Excel de una unidad + centros de costos de otra unidad + administración de usuarios y panel móvil + enlaces con dominio + medición del uso + manuales publicados + build + un solo archivo JavaScript con su `version.json`). Debe salir en verde.
    Para probar la app tal cual quedará, antes del push: `npm run prueba:local -- --base "<exportación .xlsx>"`
    (entorno local con el `Code.gs` real y una copia en memoria; ningún correo sale; ver `tools/entorno-prueba/README.md`).
 3. **Revisión de bugs y seguridad al final** de cada cambio, no al principio.
@@ -62,7 +62,7 @@ archivos; Gmail para notificaciones.
 ```bash
 npm install          # regenerar SIEMPRE por máquina — ver MIGRACION.md
 npm run dev          # servidor de desarrollo, puerto 3000
-npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + manuales + build + un solo .js y version.json  ← antes de cualquier push
+npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + medición del uso + manuales + build + un solo .js y version.json  ← antes de cualquier push
 npm run prueba:local -- --base "/ruta/exportación.xlsx"   # entorno de prueba local: app de producción + Code.gs real sobre una copia; correos a una bandeja local
 npm run build        # build de producción a dist/
 npm run build:guia   # regenera los PDF de docs/ (requiere Chrome instalado)
@@ -645,6 +645,22 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     técnica → `docs/guia-administrador.md`, solo en el repo). Nunca publicar la técnica ni `manual-com-p-02.md`.
   - **La infografía del procedimiento** (`docs/infografia-procedimiento.html`, dos hojas carta horizontal) es lo que se le pasa a quien
     no usa la plataforma. El HTML es la fuente; el PDF lo genera `build:guia`. Sin emojis: no se imprimen igual en todos los equipos.
+- **Medición del uso** (#A138; David, 30-nov: el informe de logros debe salir de datos medidos; plan común de todas sus apps en
+  ReporteDiario, `informes/logros-H2-2026/medicion-proximo-semestre.md`). **Sin encuestas** (*«solo mediciones con lo que hay hoy»*).
+  - **Tiempo activo:** cuenta solo con la pestaña a la vista y actividad en el último minuto, y va a la pantalla de encima.
+    - Cada pantalla dice su tarea con `useWorkTask`; en el dashboard de costos lo hace `MED`.
+    - **Una pantalla nueva lleva su `useWorkTask`, y su tarea va en `MED_TASKS`** (`npm run verify` lo exige).
+  - **Nunca se guarda qué se escribe o se ve.**
+  - **No se mide a nadie sin su «Entendido»:** aviso `medicion-uso-2026-12` en CONSTANCIA AVISOS.
+  - **`logWork` va sin el candado general ni invalidación de la caché**, a la hoja oculta `REGISTRO USO`.
+  - **El servidor no confía en el navegador:** la persona es la de la sesión, el nivel sale de USUARIOS, el rol de la tarea, las tareas están en una lista cerrada y hay topes.
+  - **Nivel** `OPERATIVO`/`DIRECTIVO`: columna `Nivel` de USUARIOS. Lo propone el menú 19 y se cambia en Gestionar Usuarios.
+  - **Los minutos de antes** van en el catálogo `MEDICION TAREAS`, con su fuente. Sin dato, no hay horas liberadas: nunca inventarlas.
+  - **Activadores:** corren dentro de `_medRun_` y quedan en `REGISTRO PROCESOS`. Un activador nuevo se envuelve igual.
+  - **El detalle por persona** lo ven solo `MED_DETAIL_ALLOWED` (Yurani, Diego y David; lista fija).
+  - **El reporte va en Métricas**, solo para administradores (entrega 2).
+  - **Se apaga** con `MEDICION_ACTIVA = false`.
+  - **No se puede medir:** el trabajo fuera de la app, el voto desde el botón del correo (no se instrumenta esa página, #A53) ni los meses anteriores.
 - **Carga masiva de fechas desde la lista de RR. HH.** (#A72, menú *7. Cargar fechas
   de nacimiento*): solo usuarios **ya registrados** (no crea usuarios), nunca
   sobrescribe una fecha válida distinta (la reporta como conflicto), y el enlace de
@@ -698,7 +714,7 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 | Hoja | Contenido |
 |---|---|
 | **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
-| **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible). Ninguna de las dos viaja al directorio que recibe cada usuario. |
+| **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible), y `Nivel` (#A138, `OPERATIVO`/`DIRECTIVO`; menú 19), que no viaja. Ninguna de las dos viaja al directorio que recibe cada usuario. |
 | ~~INTEGRANTES~~ | **Eliminada en producción (2026-04-24).** El cableado legacy sigue en el código (#A50, limpieza pendiente). |
 | **MAESTROS** | Centros de costo. |
 | **CDS vs UDEN** | Relación centro de costo ↔ unidad de negocio. |
@@ -708,6 +724,8 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 | **COMPARATIVO PRECIOS** / **COMPARATIVO ESTADO** | Ocultas. Las escribe el proyecto aparte del rastreo de precios (#A84): una fila por búsqueda y el estado del rastreo. Desde #A95 cada búsqueda guarda `TARIFA` y `MALETA DE MANO`. Las lee el dashboard de costos. No editarlas. |
 | **PPTOS UNIDADES** | Presupuestos por unidad de negocio (dashboard de costos). |
 | **INFORMES ENVIADOS** | Oculta. La crea el sistema (#A101): una fila (fecha, informe, mes, para, copia) por cada informe mensual de la política enviado. Evita enviarlo dos veces. No editar. |
+| **MEDICION TAREAS** | El catálogo de la medición del uso (#A138, menú 19): cada tarea con sus minutos de antes, su fuente y de dónde salen. **Sí se edita** (un administrador); no cambiar la columna `TAREA`. |
+| **REGISTRO USO** / **REGISTRO PROCESOS** | Ocultas (#A138). Tiempo activo en la app y en el dashboard (fecha, correo, nivel, rol, tipo, tarea, solicitud, segundos, veces, origen) y cada corrida de los activadores que hizo algo o falló. No editar. |
 | **CAMBIOS RESPONSABLES** | Oculta. La crea el sistema (#A135): una fila (fecha, quién, unidad, antes, ahora) por cada cambio de responsables desde la pestaña «Unidades». No editar. |
 | **CONSTANCIA AVISOS** | La crea la app (#A100): una fila (fecha, correo, aviso) por cada solicitante que tocó «Entendido» en la ventana de las reglas nuevas. Es la evidencia de que lo leyó. No editar. |
 
@@ -723,7 +741,7 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 **Correo:** `ADMIN_EMAIL`, `CEO_EMAIL`, `DIRECTOR_EMAIL`, `MAIL_FROM_ALIAS`,
 `MAIL_FROM_NAME`, `MAIL_TECH_SUPPORT_EMAIL`, `CORPORATE_DOMAINS`.
 
-**Otros:** `HR_MAESTRO_ID`, `HR_MAESTRO_SHEET`, `COSTS_DASHBOARD_CONFIG_KEY`.
+**Otros:** `HR_MAESTRO_ID`, `HR_MAESTRO_SHEET`, `COSTS_DASHBOARD_CONFIG_KEY`, `MEDICION_ACTIVA` (#A138: `false` apaga la medición del uso).
 
 Todo se lee con `getConfig_(clave, default)`, así que hay defaults en el código.
 Con más de 50 propiedades la GUI de Apps Script se bloquea: usar las funciones
@@ -789,6 +807,7 @@ components/
   UpdateBanner.tsx         Aviso «Hay una versión nueva de la plataforma» cuando version.json cambia (#A124)
   CostEvidence.tsx         Soporte del costo: selector de «Confirmar costos» (Ctrl+V, arrastrar, elegir) y recuadro de cuándo y con qué se confirmó (#A128)
   HelpMenu.tsx             Botón «Ayuda» del encabezado: los manuales del rol, desde /manuales/ (#A130)
+  MeasurementNoticeModal.tsx  Aviso de la medición del uso, con «Entendido» y constancia (#A138)
   Layout.tsx, ConfirmationDialog.tsx
 services/gasService.ts     Cliente HTTP hacia GAS (timeout 30 s + AbortController)
 utils/dateUtils.ts         Parseo/formato de fechas (zona America/Bogota)
@@ -804,6 +823,7 @@ utils/changeWindow.ts      Plazo para pedir un cambio de viaje (gemelo de Code.g
 utils/stageTimeline.ts     Etapas de la solicitud con su hora, lo que tardó cada una y quién la tuvo (#A121)
 utils/approvalLog.ts       Filas de Métricas → Aprobaciones a partir de la línea de tiempo (#A125)
 utils/datePresets.ts       Rangos de fecha de Métricas (Hoy, Últimos 7 y 30 días, Todo, Personalizado)
+utils/workTime.ts          Medición del uso: tiempo activo por tarea y solicitud, useWorkTask y noteStopped (#A138)
 server/
   Code.gs                  Backend completo (~14.400 líneas)
   AdminSidebar.html        «Gestión de Usuarios»: sidebar del Sheets y, con data-mode="mobile", el panel móvil (?action=admin, #A135)
@@ -831,6 +851,7 @@ tools/check-cost-evidence.cjs        Soporte del costo: subir, confirmar, correo
 tools/check-costs-ot.cjs             Desglose del presupuesto: lo cargado a OT aparte, la barra del 100 % y cada unidad frente a su presupuesto (#A131)
 tools/check-unit-report.cjs          Reporte en Excel de una unidad: facturas 4 a 6, mismas cuentas del dashboard, permisos y el .xlsx armado (#A132)
 tools/check-other-unit.cjs           Centro de costos de otra unidad: responsables, unidad del viajero, la que paga, el voto extra, menú 17 y el gemelo del formulario (#A133)
+tools/check-measurement.cjs          Medición del uso: aviso, logWork con topes y permisos, activadores, nivel, catálogo, tareas de la app y el contador (#A138)
 tools/check-user-admin.cjs           Unidad de cada persona, pestaña «Unidades» (sugerencias, quién cambia, la tabla y la constancia) y el panel móvil con todo el sidebar (#A135)
 tools/entorno-prueba/      Entorno de prueba local: build de producción + Code.gs real sobre una copia de la base; correos a una bandeja local (#A103)
 tools/comparador-precios/  Comparador de precios (Google Flights vía SerpApi): prueba local y núcleo (comparador.cjs);
@@ -890,7 +911,18 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-11-28)
+### Para retomar (estado al 2026-11-30)
+
+- **#A138 (medición del uso, entrega 1) en `main`, pendiente de pegar (30-nov).** David quiere medir desde hoy.
+  - **Pasos:** pegar `Code.gs`, `CostsDashboard.html` y `AdminSidebar.html` → Guardar → versión nueva del web app → **menú 19**. El menú crea `MEDICION TAREAS` y las dos hojas de registro, y propone el nivel de cada persona (pregunta antes de escribir).
+  - **El orden no importa:** cada combinación de versiones es segura.
+  - **`Rastreo.gs`**, en su proyecto aparte, cuando se quiera: trae el conteo por mes de las búsquedas.
+  - **Para revisar después de pegar:** que aparezca el aviso al entrar y que `REGISTRO USO` reciba filas (cada 5 min o al cerrar sesión).
+  - **Entrega 2 (antes del 22-dic):**
+    - el cierre mensual `METRICAS MES`, el día 1 con la pasada de `procesarAprobacionesPolitica`;
+    - el reporte en Métricas;
+    - el borrado del detalle a los 13 meses.
+  - **Avisarle** a la sesión `reportediario-6d` (o a la del reporte diario que esté abierta) con cada entrega.
 
 - **Retomar en el PC Linux (28-nov, noche):** todo está en `main` hasta #A137 y **no queda nada por pegar en Apps Script**. En el PC:
   `git pull`, `npm ci` y `npm run verify`. El frontend en producción es `a169477` (build `0a251a42`, que es el de #A137: el commit de
