@@ -924,21 +924,15 @@ autorización) y verificar antes de crear una versión nueva del web app.
 - **Retomar en el Mac (2-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A138. El frontend en producción es
   el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
   nuevo la exportación de la hoja: la del PC no viaja, porque trae datos personales.
-- **#A138, medición del uso: el `Code.gs` está pegado, pero el web app sigue en la versión anterior.**
-  - **Lo que sí está en producción:**
-    - los activadores registran en `REGISTRO PROCESOS` desde el 30-nov a las 16:24;
-    - el menú 19 ya corrió: 709 operativos, 15 directivos y 46 sin nivel;
-    - `MEDICION TAREAS` tiene sus 38 tareas.
-  - **Lo que falta:** la página del dashboard de costos que sirve el web app es la anterior. El 1 y el 2-dic no traía `costsDashboard_logWork`. En la exportación del 1-dic a las 11:04 no había ni un «Entendido» de medición (`medicion-uso-2026-12`) ni una fila en `REGISTRO USO`.
-  - **Le toca a David:**
-    - revisar que `CostsDashboard.html` y `AdminSidebar.html` estén pegados;
-    - crear la **versión nueva del web app**;
-    - después, elegir el nivel de los 46 que quedaron sin él (Gestionar Usuarios → filtro «Sin nivel»).
-  - **Cómo comprobar que quedó:**
-    - al entrar a la app sale el aviso «Medimos cuánto tiempo ahorra la plataforma»;
-    - o, en solo lectura, `curl -sL "<WEB_APP_URL>?action=costs-dashboard" | grep -c costsDashboard_logWork` da más de 0;
-    - después, `REGISTRO USO` recibe filas.
-  - **Opcional:** pegar `Rastreo.gs` en su proyecto aparte, para el conteo por mes de las búsquedas.
+- **#A138, medición del uso: en producción completa desde el 2-dic.**
+  - **Qué hizo David:**
+    - pegó el `Code.gs` el 30-nov: los activadores registran desde ese día a las 16:24;
+    - corrió el menú 19: 709 operativos, 15 directivos y 46 sin nivel;
+    - creó la versión nueva del web app el 2-dic. La página del dashboard ya trae `costsDashboard_logWork`.
+  - **Para revisar en la próxima exportación:** que `CONSTANCIA AVISOS` tenga «Entendidos» del aviso `medicion-uso-2026-12` y que `REGISTRO USO` tenga filas. Si no tiene, el error está en la medición, no en el despliegue.
+  - **Pendiente de David:**
+    - el nivel de los 46 sin nivel (Gestionar Usuarios → filtro «Sin nivel»);
+    - si quiere, pegar `Rastreo.gs` en su proyecto aparte.
 - **#A138, entrega 2 (antes del 22-dic, decisión de David del 30-nov):**
   - el cierre mensual `METRICAS MES`, con las columnas del estándar. Se calcula el día 1 en la pasada de `procesarAprobacionesPolitica`, no se borra y se baja en CSV y .xlsx;
   - el reporte en **Métricas**, solo para administradores. El detalle por persona lo ven solo `MED_DETAIL_ALLOWED`;
@@ -972,9 +966,23 @@ autorización) y verificar antes de crear una versión nueva del web app.
     Alejandro ya no lo aprueba. Mostrar la parte de OT aparte le cuadraría el informe con lo que ve.
   - **La OT no se puede validar contra nada:** no hay hoja maestra, solo formato (`OT-CUBTA-110256`). Quien quiera saltarse el plazo
     puede inventarse un número bien formado; el rastro queda en «Cargado a OT» del dashboard, con el número.
-- **Responsables (25-nov):** lo que pidió Yurani (Diana Hernández en POTENCIA, Ana Ochoa fuera porque se pensiona y responsables propios para 7
-  unidades administrativas) lo cambia David en MISC, o desde la pestaña «Unidades» cuando #A135 esté pegado. Falta lo que Yurani diga del resto de
-  la lista. Ana Ochoa sigue en los accesos al dashboard de costos y es aprobadora de área de algunas personas: pendiente de David.
+- **Responsables y aprobadores: el ajuste que mandó Yurani el 1-dic** (archivo «Responsables x UDEN Nov25 v1.xlsx», en Descargas del PC; **no va al repo**, porque su segunda hoja trae copiados los hashes del PIN, las fechas de nacimiento y los celulares). Lo aplica David desde Gestionar Usuarios:
+  - **Ed. Masiva, aprobador de cada persona en Energía Proyectos:**
+    - 11 personas que hoy aprueba Kelly Gómez pasan a Álvaro López Zubieta (cédula 80091033);
+    - Estefanía Velásquez, que hoy aprueba Alejandra Bejarano, pasa a Álvaro;
+    - Álvaro queda como su propio aprobador (hoy lo aprueba Mauricio Isaza).
+    - Yurani escribió los cambios **en los nombres y correos** (columnas H e I) y dejó las cédulas de la G como estaban. Si se pegaran así, el menú 4 o cualquier edición devolvería las aprobaciones a Kelly. Por eso se aplica con Ed. Masiva, que escribe la cédula.
+  - **Pestaña «Unidades», responsables:**
+    - INGENERGIA e INGENERGIA- COMAP: Susana López y Ana Ochoa;
+    - ENERGIA MYFAL: Moisés Kremer y Ana Ochoa (hoy no tiene a nadie);
+    - ADM CARTERA Y FACTURACION, ADM TESORERIA, ADM CONTABILIDAD, ADM GESTION HUMANA, ADM SISTEMAS, ADM JURIDICA y FACTURACION ADMON: Alejandro en vez de Yurani;
+    - las otras 18 unidades ya están como ella dice.
+  - **Por confirmar con Yurani:**
+    - ENERGIA PROYECTOS, donde ella escribió «ver hoja». Propuesta: Moisés Kremer, Álvaro López y Alexandra Olave, que aprueban a 46 de las 48 personas; hoy está solo Alexandra.
+    - Ana Ochoa, que el 25-nov iba a salir porque se pensiona.
+    - Álvaro como su propio aprobador.
+  - **Además:** la tabla de MISC tiene filas repetidas (Alexandra Olave dos veces en ENERGIA PROYECTOS, Susana López dos veces en INGENERGIA y en COMAP). Guardar la unidad desde la pestaña las reescribe.
+  - **Sigue pendiente de antes:** Ana Ochoa en los accesos al dashboard de costos y sus dos filas en USUARIOS.
 - **#A134 desplegado (24-nov)** («Cambiar mi viaje» → regreso a otra ciudad). Si `Rastreo.gs` no se pegó en el proyecto aparte, el comparador busca
   el regreso al origen en esos viajes (no afecta nada más). **SOL-000801 (Simón, Medellín → Bogotá, regreso a Pereira):** Laura guardó la reserva
   por partes antes del cambio, así que es un cambio de tiquete comprado (#A109): primero «Confirmar lo que se compró» en «Revisar Cambio» (lo
