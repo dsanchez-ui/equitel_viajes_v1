@@ -924,6 +924,14 @@ autorización) y verificar antes de crear una versión nueva del web app.
 - **Retomar en el Mac (2-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A138. El frontend en producción es
   el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
   nuevo la exportación de la hoja: la del PC no viaja, porque trae datos personales.
+- **El rastreo de precios está detenido desde el 21-oct** (lo vi el 2-dic en la exportación del 1-dic).
+  - La última búsqueda de `COMPARATIVO PRECIOS` es del 21-oct a las 09:15.
+  - `COMPARATIVO ESTADO` dice «TERMINADO: el rastreo terminó el 2026-10-21 (FIN_ESTUDIO). Para seguir, ejecute activarRastreo()».
+  - El activador sigue corriendo cada 15 min sin buscar. La continuación de #A115 nunca arrancó, aunque el traspaso decía que se corrió
+    `activarRastreo`.
+  - **Para arrancarlo (David):** en el proyecto aparte, pegar el `Rastreo.gs` de `main` (trae los contadores de #A138) y ejecutar `activarRastreo`.
+    Con el plan gratis de SerpApi (250 al mes) el rastreo continuo gasta ~280 y se detiene en la reserva: decidir antes si se sube al de 1.000.
+  - Mientras tanto, «Mes a mes» y el comparador no tienen datos de Google de noviembre.
 - **#A138, medición del uso: en producción completa desde el 2-dic.**
   - **Qué hizo David:**
     - pegó el `Code.gs` el 30-nov: los activadores registran desde ese día a las 16:24;
