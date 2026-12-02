@@ -966,7 +966,20 @@ autorización) y verificar antes de crear una versión nueva del web app.
     Alejandro ya no lo aprueba. Mostrar la parte de OT aparte le cuadraría el informe con lo que ve.
   - **La OT no se puede validar contra nada:** no hay hoja maestra, solo formato (`OT-CUBTA-110256`). Quien quiera saltarse el plazo
     puede inventarse un número bien formado; el rastro queda en «Cargado a OT» del dashboard, con el número.
-- **Responsables y aprobadores: el ajuste que mandó Yurani el 1-dic** (archivo «Responsables x UDEN Nov25 v1.xlsx», en Descargas del PC; **no va al repo**, porque su segunda hoja trae copiados los hashes del PIN, las fechas de nacimiento y los celulares). Lo aplica David desde Gestionar Usuarios:
+- **Responsables y aprobadores: el ajuste que mandó Yurani el 1-dic** (archivo «Responsables x UDEN Nov25 v1.xlsx», en Descargas del PC; **no va al repo**, porque su segunda hoja trae copiados los hashes del PIN, las fechas de nacimiento y los celulares). Lo aplica David desde Gestionar Usuarios.
+  Los pasos exactos, la tabla final y el mensaje para Yurani están en el Word «Ajustes aprobadores - archivo de Yurani 1-dic-2026.docx», en la
+  misma carpeta de Descargas del PC (tampoco va al repo).
+  - **Pendiente:** David aplica los cambios y le manda el mensaje a Yurani. Al retomar, revisar en la próxima exportación que Kelly y Alejandra
+    no aprueban a nadie, que Álvaro aprueba a 13 y que la tabla de MISC quedó como dice el Word.
+  - **Decidido por David el 2-dic:**
+    - en ENERGIA PROYECTOS quedan **Moisés Kremer y Alexandra Olave** (les llega a los dos y basta con uno);
+    - Ana Ochoa se queda por ahora;
+    - Álvaro es su propio aprobador, como lo puso Yurani.
+  - **En la hoja, Álvaro es «ZUBIETA LOPEZ ALVARO ANDRES»:** buscar «Zubieta» o la cédula, porque «López Zubieta» no sale.
+  - **Yesid Roncancio** es la única persona de USUARIOS con G y H que no cuadran:
+    - la G dice Ana Ochoa y Alexandra Olave, y la H, él mismo;
+    - el menú 4, o editarlo, le pasaría las aprobaciones a ellas;
+    - **no correr el menú 4** hasta que David lo marque como autoaprobador o decida otra cosa.
   - **Ed. Masiva, aprobador de cada persona en Energía Proyectos:**
     - 11 personas que hoy aprueba Kelly Gómez pasan a Álvaro López Zubieta (cédula 80091033);
     - Estefanía Velásquez, que hoy aprueba Alejandra Bejarano, pasa a Álvaro;
@@ -977,10 +990,6 @@ autorización) y verificar antes de crear una versión nueva del web app.
     - ENERGIA MYFAL: Moisés Kremer y Ana Ochoa (hoy no tiene a nadie);
     - ADM CARTERA Y FACTURACION, ADM TESORERIA, ADM CONTABILIDAD, ADM GESTION HUMANA, ADM SISTEMAS, ADM JURIDICA y FACTURACION ADMON: Alejandro en vez de Yurani;
     - las otras 18 unidades ya están como ella dice.
-  - **Por confirmar con Yurani:**
-    - ENERGIA PROYECTOS, donde ella escribió «ver hoja». Propuesta: Moisés Kremer, Álvaro López y Alexandra Olave, que aprueban a 46 de las 48 personas; hoy está solo Alexandra.
-    - Ana Ochoa, que el 25-nov iba a salir porque se pensiona.
-    - Álvaro como su propio aprobador.
   - **Además:** la tabla de MISC tiene filas repetidas (Alexandra Olave dos veces en ENERGIA PROYECTOS, Susana López dos veces en INGENERGIA y en COMAP). Guardar la unidad desde la pestaña las reescribe.
   - **Sigue pendiente de antes:** Ana Ochoa en los accesos al dashboard de costos y sus dos filas en USUARIOS.
 - **#A134 desplegado (24-nov)** («Cambiar mi viaje» → regreso a otra ciudad). Si `Rastreo.gs` no se pegó en el proyecto aparte, el comparador busca
