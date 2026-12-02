@@ -56,6 +56,14 @@ archivos; Gmail para notificaciones.
 9. **Subir lo verificado al menos cada 2 horas** (David, 9-oct), aunque sea solo documentación: así lo
    último queda en la nube y no solo en un equipo. Nunca trabajo a medias a `main` (despliega); eso va en
    una rama `wip/…` (ver [MIGRACION.md §3](MIGRACION.md)).
+10. **Al terminar cada trabajo, actualizar el traspaso y subirlo** (David, 1-dic-2026; la misma regla en todos sus proyectos). El
+    traspaso es «Para retomar», al final de este archivo:
+    - en qué quedó cada frente;
+    - qué le toca a quién y con qué fecha;
+    - por dónde arrancar.
+
+    Lo que el agente aprende y solo queda en su memoria o en la conversación no viaja al otro equipo: va aquí o en `BUG_REPORT.md`.
+    Si el push lleva cambios de la app, antes va la regla 1.
 
 ## Cómo se corre en local
 
@@ -911,23 +919,41 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-11-30)
+### Para retomar (estado al 2026-12-02)
 
-- **#A138 (medición del uso, entrega 1) en `main`, pendiente de pegar (30-nov).** David quiere medir desde hoy.
-  - **Pasos:** pegar `Code.gs`, `CostsDashboard.html` y `AdminSidebar.html` → Guardar → versión nueva del web app → **menú 19**. El menú crea `MEDICION TAREAS` y las dos hojas de registro, y propone el nivel de cada persona (pregunta antes de escribir).
-  - **El orden no importa:** cada combinación de versiones es segura.
-  - **`Rastreo.gs`**, en su proyecto aparte, cuando se quiera: trae el conteo por mes de las búsquedas.
-  - **Para revisar después de pegar:** que aparezca el aviso al entrar y que `REGISTRO USO` reciba filas (cada 5 min o al cerrar sesión).
-  - **Entrega 2 (antes del 22-dic):**
-    - el cierre mensual `METRICAS MES`, el día 1 con la pasada de `procesarAprobacionesPolitica`;
-    - el reporte en Métricas;
-    - el borrado del detalle a los 13 meses.
-  - **Avisarle** a la sesión `reportediario-6d` (o a la del reporte diario que esté abierta) con cada entrega.
+- **Retomar en el Mac (2-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A138. El frontend en producción es
+  el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
+  nuevo la exportación de la hoja: la del PC no viaja, porque trae datos personales.
+- **#A138, medición del uso: el `Code.gs` está pegado, pero el web app sigue en la versión anterior.**
+  - **Lo que sí está en producción:**
+    - los activadores registran en `REGISTRO PROCESOS` desde el 30-nov a las 16:24;
+    - el menú 19 ya corrió: 709 operativos, 15 directivos y 46 sin nivel;
+    - `MEDICION TAREAS` tiene sus 38 tareas.
+  - **Lo que falta:** la página del dashboard de costos que sirve el web app es la anterior. El 1 y el 2-dic no traía `costsDashboard_logWork`. En la exportación del 1-dic a las 11:04 no había ni un «Entendido» de medición (`medicion-uso-2026-12`) ni una fila en `REGISTRO USO`.
+  - **Le toca a David:**
+    - revisar que `CostsDashboard.html` y `AdminSidebar.html` estén pegados;
+    - crear la **versión nueva del web app**;
+    - después, elegir el nivel de los 46 que quedaron sin él (Gestionar Usuarios → filtro «Sin nivel»).
+  - **Cómo comprobar que quedó:**
+    - al entrar a la app sale el aviso «Medimos cuánto tiempo ahorra la plataforma»;
+    - o, en solo lectura, `curl -sL "<WEB_APP_URL>?action=costs-dashboard" | grep -c costsDashboard_logWork` da más de 0;
+    - después, `REGISTRO USO` recibe filas.
+  - **Opcional:** pegar `Rastreo.gs` en su proyecto aparte, para el conteo por mes de las búsquedas.
+- **#A138, entrega 2 (antes del 22-dic, decisión de David del 30-nov):**
+  - el cierre mensual `METRICAS MES`, con las columnas del estándar. Se calcula el día 1 en la pasada de `procesarAprobacionesPolitica`, no se borra y se baja en CSV y .xlsx;
+  - el reporte en **Métricas**, solo para administradores. El detalle por persona lo ven solo `MED_DETAIL_ALLOWED`;
+  - el borrado del detalle a los 13 meses, en la limpieza semanal.
 
-- **Retomar en el PC Linux (28-nov, noche):** todo está en `main` hasta #A137 y **no queda nada por pegar en Apps Script**. En el PC:
-  `git pull`, `npm ci` y `npm run verify`. El frontend en producción es `a169477` (build `0a251a42`, que es el de #A137: el commit de
-  cierre solo lleva prueba y documentación). Para `npm run prueba:local`, la exportación de la hoja del PC sigue allá (la del Mac no
-  viaja: datos personales). Pendiente del PC desde el 22-oct: `sudo apt update && sudo apt upgrade` (26 paquetes).
+  Le pidió a la sesión del reporte diario (`reportediario-…`) que le avise con cada entrega.
+- **SOL-000822 (1-dic):**
+  - **El caso:** Juan Manuel Botero (Ingenergía) viaja de Bogotá a Barranquilla del 3 al 5 de diciembre. Alejandro negó la excepción por anticipación. Mauricio Isaza (Gerencia General) le autorizó a Yurani, por WhatsApp, que Juan Manuel asista en su reemplazo.
+  - **Por qué no se reabre:** una negada no se reabre (#A77). Editar el estado en la hoja mezclaría la negación y la compra en la misma fila.
+  - **Lo que acordamos:** David crea una nueva como administrador, así no queda esperando al CFO. Carga las opciones, salta la selección y confirma los costos con «Saltar etapa de aprobación» y la justificación de Mauricio. Laura compra.
+  - **Pendiente:** confirmar que quedó y que alguien le contó a Alejandro, porque a él no le llega ningún aviso.
+- **Cifras del semestre 2 para el informe de logros (30-nov):** se le entregaron a la sesión del reporte diario.
+  - Salieron de la exportación del 24-nov, en minutos laborales, con la misma cuenta de `_workingMinutesBetween_`.
+  - Antes de #A138 no hay tiempo de trabajo, solo la hora de los clics: los minutos de la analista son declarados (150 → 20 min, abril).
+
 - **#A135, #A136 y #A137 desplegados (28-nov):** David pegó `Code.gs` y `AdminSidebar.html` y publicó la versión nueva del web app.
   - **#A135:** responsables de cada unidad (pestaña «Unidades», con sugerencias; solo Yurani y David los cambian), unidad de cada
     persona en el formulario y en Ed. Masiva, y el panel móvil con todo el sidebar. Queda opcional borrar `AdminMobile.html` del

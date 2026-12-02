@@ -71,7 +71,9 @@ David quiere que cada agente le recuerde mantener el equipo al día, no solo su 
 | Node.js | **24 LTS** (24.22.1 o más nueva en la línea 24); la misma que el Dockerfile. Node 20 ya no tiene soporte ni correcciones de seguridad (revisión del 22-oct-2026, [docs/SEGURIDAD_22OCT.md](docs/SEGURIDAD_22OCT.md)) | Build y dev server |
 | npm | 11 (viene con Node 24). Si `npm install` avisa de scripts de instalación sin aprobar, solo `esbuild` debe estarlo (`"allowScripts"` en package.json) | Dependencias |
 | git | cualquiera reciente | — |
-| Google Chrome | opcional | Solo para `npm run build:guia` (PDF de las guías) |
+| Google Chrome | opcional | `npm run build:guia` (PDF de las guías) y capturas del entorno de prueba |
+| Python 3 + `openpyxl` | opcional | `npm run prueba:local` (lee la exportación `.xlsx`) y para leer una exportación con un script (`python3 -E -P`) |
+| `gcloud` | opcional, solo lectura | Ver si el push quedó desplegado: `gcloud builds list --project gen-lang-client-0192295875 --limit 1` (sin `--region`: el activador es global). Cuenta `dsanchez@equitel.com.co`; no hay proyecto por defecto |
 
 Mantén **la misma versión mayor de npm en todas las máquinas**. Si no, el
 `package-lock.json` sufre cambios de ida y vuelta (ver Problemas típicos).
@@ -87,7 +89,7 @@ cd equitel_viajes_v1
 #    .env  y  .env.local
 
 # 3. Instalar dependencias — SIEMPRE en la máquina destino, nunca copiadas
-npm install
+npm ci           # exacto al package-lock.json (npm install si se cambian dependencias)
 
 # 4. Verificar que todo está sano
 npm run verify
@@ -96,9 +98,13 @@ npm run verify
 npm run dev      # http://localhost:3000
 ```
 
-`npm run verify` debe terminar en verde. Corre, en orden: typecheck de TypeScript,
-sintaxis del backend (`Code.gs` + el JS embebido en `server/*.html`) y el build de
-producción.
+`npm run verify` debe terminar en verde. Corre el typecheck de TypeScript, la sintaxis del backend (`Code.gs`, el JS
+de `server/*.html` y `Rastreo.gs`), unas 25 pruebas de reglas (`tools/check-*.cjs`, cada una con el `Code.gs` real
+sobre una hoja simulada: OT, fechas, costos, tarifa, CFO, cambios de viaje, aprobaciones, medición del uso…), que lo
+publicado en `public/manuales/` sea lo de `docs/`, el build de producción y que la app sea un solo archivo JavaScript.
+
+**Lo que no se prueba en el Mac porque no viaja:** la exportación de la hoja (datos personales) para
+`npm run prueba:local`. Se descarga de nuevo desde Sheets en ese equipo (sección 2).
 
 ---
 
@@ -153,8 +159,12 @@ no lo dejes solo en la memoria local.**
 
 ## 3. Regla de alternancia entre máquinas
 
-> **Al terminar en una máquina: commit + push.**
+> **Al terminar en una máquina: actualizar el traspaso, commit + push.**
 > **Al empezar en la otra: `git pull` antes de tocar nada.**
+
+El traspaso es la sección **«Para retomar»** de [CLAUDE.md](CLAUDE.md): en qué quedó cada frente, qué le toca a
+quién y con qué fecha, y por dónde arrancar. Lo que el agente aprende en un equipo (memoria local, conversaciones)
+no viaja: si vale la pena, va ahí, en las «Decisiones de negocio vigentes» o en `BUG_REPORT.md`.
 
 ```bash
 # Al terminar la sesión

@@ -23,6 +23,9 @@ Requisitos: `npm install` hecho y Python 3 con `openpyxl` (`pip install --user o
 
 Opciones: `--pin 24682468` (el PIN de todos, 8 dígitos), `--puerto-api 8787`, `--puerto-app 3100`, `--sin-build` (usa el último build; más rápido si no cambió el frontend).
 
+**En el PC Linux el puerto 3100 es de otro proyecto:** allí se corre con `--puerto-app 3200` y nunca se mata lo que
+escuche en el 3100. Antes de arrancar, `ss -ltnp | grep -E ':3200|:8787'` (en el Mac, `lsof -i :3200`) dice si están libres.
+
 ## Quién entra
 
 | Quién | Correo | Cómo |
@@ -59,6 +62,17 @@ Así se sacaron las capturas de #A103 a #A127, sin abrir una ventana:
 Los scripts quedan en la carpeta temporal del agente, no en el repositorio. Para cerrar el entorno, matar el
 proceso que escucha en el puerto 8787 (`ss -ltnp | grep :8787` en Linux, `lsof -i :8787` en el Mac). **Nunca matar
 Chrome con `pkill -f` y un texto que también esté en el comando que lo ejecuta:** se mata la propia terminal.
+Mejor por número de proceso (PID), después de revisar con `ps -o pid,cmd -p <PID>` que es el que se cree.
+
+Trucos que costaron tiempo:
+- La ventana de las reglas (#A100) no deja tocar «Entendido» hasta bajar al final del texto; después sale la de la
+  medición del uso (#A138), si esa persona no la ha aceptado.
+- Los textos de los botones van en mayúsculas por CSS: buscarlos sin distinguir mayúsculas. En el panel del área de
+  compras, el detalle se abre con el botón «VER» de cada fila (`title="Ver Detalle Completo"`), no tocando la fila.
+- Las páginas del web app (dashboard de costos, panel móvil) entran por `google.script.run`, también con
+  `verifyUserPin` y `verifyAdminPin`; el dashboard guarda la sesión en `sessionStorage` (`_costsDashSession`).
+- Lo que manda la app al servidor se ve escuchando `Network.requestWillBeSent` por CDP (por ejemplo, para comprobar
+  que `logWork` sale al cerrar sesión).
 
 ## Qué no hace
 
