@@ -968,18 +968,23 @@ autorización) y verificar antes de crear una versión nueva del web app.
     puede inventarse un número bien formado; el rastro queda en «Cargado a OT» del dashboard, con el número.
 - **Responsables y aprobadores: el ajuste que mandó Yurani el 1-dic** (archivo «Responsables x UDEN Nov25 v1.xlsx», en Descargas del PC; **no va al repo**, porque su segunda hoja trae copiados los hashes del PIN, las fechas de nacimiento y los celulares). Lo aplica David desde Gestionar Usuarios.
   Los pasos exactos, la tabla final y el mensaje para Yurani están en el Word «Ajustes aprobadores - archivo de Yurani 1-dic-2026.docx», en la
-  misma carpeta de Descargas del PC (tampoco va al repo).
-  - **Pendiente:** David aplica los cambios y le manda el mensaje a Yurani. Al retomar, revisar en la próxima exportación que Kelly y Alejandra
-    no aprueban a nadie, que Álvaro aprueba a 13 y que la tabla de MISC quedó como dice el Word.
+  misma carpeta de Descargas del PC. La tabla de MISC lista para pegar (Q2:R33, 32 filas) está en «Responsables por unidad - para pegar en
+  MISC.xlsx». Ninguno de los dos va al repo.
+  - **Estado (2-dic):** la parte A (Ed. Masiva) ya está aplicada: Álvaro aprueba a 13. Falta que David pegue la tabla en MISC, marque a Yesid
+    como autoaprobador y le mande el mensaje a Yurani. Al retomar, revisar en la próxima exportación que Kelly y Alejandra no aprueban a nadie
+    y que la tabla de MISC quedó como el Excel.
+  - **La tabla se pega directo en MISC:** así no queda constancia en `CAMBIOS RESPONSABLES`, porque solo la deja la pestaña «Unidades».
+    La plataforma lee hasta la última fila con datos (`_ouReadTable_`), así que no importa si las 2 filas de más quedan por fuera del formato
+    de la tabla de Google.
   - **Decidido por David el 2-dic:**
     - en ENERGIA PROYECTOS quedan **Moisés Kremer y Alexandra Olave** (les llega a los dos y basta con uno);
-    - Ana Ochoa se queda por ahora;
+    - Ana Ochoa se queda por ahora y **no entra al dashboard de costos**. Sus dos filas en USUARIOS se hicieron a propósito para una
+      solicitud especial: no se tocan;
     - Álvaro es su propio aprobador, como lo puso Yurani.
-  - **En la hoja, Álvaro es «ZUBIETA LOPEZ ALVARO ANDRES»:** buscar «Zubieta» o la cédula, porque «López Zubieta» no sale.
   - **Yesid Roncancio** es la única persona de USUARIOS con G y H que no cuadran:
     - la G dice Ana Ochoa y Alexandra Olave, y la H, él mismo;
     - el menú 4, o editarlo, le pasaría las aprobaciones a ellas;
-    - **no correr el menú 4** hasta que David lo marque como autoaprobador o decida otra cosa.
+    - David lo marca como autoaprobador (2-dic). Guardarlo ya recalcula su H e I, así que no hace falta el menú 4.
   - **Ed. Masiva, aprobador de cada persona en Energía Proyectos:**
     - 11 personas que hoy aprueba Kelly Gómez pasan a Álvaro López Zubieta (cédula 80091033);
     - Estefanía Velásquez, que hoy aprueba Alejandra Bejarano, pasa a Álvaro;
@@ -991,7 +996,6 @@ autorización) y verificar antes de crear una versión nueva del web app.
     - ADM CARTERA Y FACTURACION, ADM TESORERIA, ADM CONTABILIDAD, ADM GESTION HUMANA, ADM SISTEMAS, ADM JURIDICA y FACTURACION ADMON: Alejandro en vez de Yurani;
     - las otras 18 unidades ya están como ella dice.
   - **Además:** la tabla de MISC tiene filas repetidas (Alexandra Olave dos veces en ENERGIA PROYECTOS, Susana López dos veces en INGENERGIA y en COMAP). Guardar la unidad desde la pestaña las reescribe.
-  - **Sigue pendiente de antes:** Ana Ochoa en los accesos al dashboard de costos y sus dos filas en USUARIOS.
 - **#A134 desplegado (24-nov)** («Cambiar mi viaje» → regreso a otra ciudad). Si `Rastreo.gs` no se pegó en el proyecto aparte, el comparador busca
   el regreso al origen en esos viajes (no afecta nada más). **SOL-000801 (Simón, Medellín → Bogotá, regreso a Pereira):** Laura guardó la reserva
   por partes antes del cambio, así que es un cambio de tiquete comprado (#A109): primero «Confirmar lo que se compró» en «Revisar Cambio» (lo
