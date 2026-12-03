@@ -506,9 +506,10 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     empiece por «OT» no exime. Interruptor `POLICY_WORK_ORDER_EXEMPT`. **Lo que no cambia, a propósito** (David: *«no quiero que la
     gente sienta que poniendo órdenes de trabajo pueden pedir los viajes cuando quieran… creamos espacio para fraude»*): queda marcada
     fuera de política, cuenta en el informe mensual, el formulario sigue pidiendo la justificación y el recuadro ámbar se ve igual —
-    solo dice *«puede necesitar»* en vez de *«necesita»*. **En ninguna guía ni infografía publicada se dice que la OT exime**: allí la
-    anticipación es *«puede quedar en espera»*; la regla completa va en [docs/guia-administrador.md §5.1](docs/guia-administrador.md),
-    la única que no se publica. Las que ya esperaban con OT las suelta `_policyReleaseExempt_` en la pasada de cada 2 h, antes de
+    solo dice *«puede necesitar»* en vez de *«necesita»*. **Desde el 3-dic la regla se dice abiertamente** (decisión de David, después
+    de que Alejandro la anunció a toda la organización y del correo de #A139): las guías y la infografía dicen que **sin OT** queda en
+    espera y Alejandro puede negarla, y que con la OT del cliente no espera. Antes decían «puede quedar en espera». El detalle técnico
+    sigue en [docs/guia-administrador.md §5.1](docs/guia-administrador.md). Las que ya esperaban con OT las suelta `_policyReleaseExempt_` en la pasada de cada 2 h, antes de
     denegar las vencidas; `APROBACION CFO ANTICIPACION` queda **vacía** (escribir ahí la haría contar como una decisión que nadie tomó)
     y la constancia va en `EVENTOS_JSON` (`policyOtExempt`, `policyDecision: exempt`). En el semáforo: **«No requirió la excepción»**,
     sin nombre de aprobador.
@@ -941,8 +942,11 @@ autorización) y verificar antes de crear una versión nueva del web app.
   - **El correo a quienes piden viajes** lo manda **David** (Yurani lo revisó y le pidió enviarlo, 3-dic), con copia a Alejandro y
     Yurani: [docs/correo-ot-yurani-2026-12-03.md](docs/correo-ot-yurani-2026-12-03.md). Dice que la OT va en el campo «Orden de
     trabajo» (no en el asunto ni la descripción) y, como pidió Yurani, que sin OT y con poca anticipación espera a Alejandro y él puede
-    negarla. **Ya se dice abiertamente que la OT exime de esa espera**; las guías del botón «Ayuda» siguen diciendo «puede quedar en
-    espera»: no se contradicen, pero se podrían volver más claras si David quiere.
+    negarla. **Desde el 3-dic se dice abiertamente que la OT exime de esa espera**, también en las guías del botón «Ayuda» y la
+    infografía (decisión de David).
+  - **Pendiente, si David lo aprueba (toca la app):** con OT, el recuadro ámbar del formulario dice «puede necesitar la aprobación de…»
+    y «puede requerir… antes de que se compre», y desde #A137 eso no es cierto (con OT no se le pide nada al CFO). Cambiar ese texto en
+    `RequestForm.tsx` para que diga que no espera, y el regex de `check-policy-approval.cjs` que lo comprueba.
   - Alejandro escribió a toda la organización que con la OT las aprueba solo. La reserva de #A136 («no decir que la OT exime») quedó
     superada por él. La ventana dice lo que dijo David: sin OT, el costo va a la unidad y «podría tener retrasos».
 - **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo

@@ -4,7 +4,7 @@
 >
 > **¿Qué cubre?** Todo el ciclo de una solicitud, paso a paso, con ejemplos concretos y los errores típicos que la gente encuentra. Mantén este documento a la mano la primera vez que hagas una solicitud; después seguramente no lo vas a necesitar.
 
-> **Novedad de octubre de 2026 — lee esto primero.** Las solicitudes que se piden con menos anticipación de la que pide la política (8 días nacional, 30 internacional) **pueden quedar en espera** hasta que las apruebe Alejandro Gómez de Greiff (o quien defina la organización). Mientras esperan, el área de compras no cotiza ni compra. Una tarifa superior a la del manual también puede necesitar su aprobación. Detalle en [§2.4](#24-fechas-y-horario) y [§9.5](#95-solicitud-urgente-fuera-de-política). Al entrar al portal verás una ventana con estas reglas: léela y toca **«Entendido»** (queda registrado que la leíste). Te seguirá saliendo cada vez que entres hasta que lo hagas.
+> **Novedad de octubre de 2026 — lee esto primero.** Las solicitudes **sin orden de trabajo (OT)** que se piden con menos anticipación de la que pide la política (8 días nacional, 30 internacional) **quedan en espera** hasta que las apruebe Alejandro Gómez de Greiff (o quien defina la organización), y él puede negarlas. Mientras esperan, el área de compras no cotiza ni compra. Si el viaje se le cobra a un cliente y lleva su OT, no espera. Sin OT, una tarifa superior a la del manual también necesita su aprobación. Detalle en [§2.4](#24-fechas-y-horario) y [§9.5](#95-solicitud-urgente-fuera-de-política). Al entrar al portal verás una ventana con estas reglas: léela y toca **«Entendido»** (queda registrado que la leíste). Te seguirá saliendo cada vez que entres hasta que lo hagas.
 
 ---
 
@@ -121,10 +121,10 @@ Si el destino que necesitas no aparece en la lista, escribe al área de compras 
 
 **Si tu fecha no cumple** (desde octubre de 2026), el formulario te muestra un recuadro ámbar y un campo obligatorio: **«¿Por qué no se pudo pedir con más anticipación?»** (mínimo 10 caracteres). Escribe la razón real; es lo que lee quien aprueba para decidir. Ejemplo: *«El cliente confirmó ayer la visita técnica para este jueves.»*
 
-**Lee el título del recuadro: te dice cuál es tu caso.**
+**Lo que pasa depende de si lleva orden de trabajo (OT):**
 
-- **«Esta solicitud necesita la aprobación de…»** — queda en espera. Es lo que se explica aquí abajo.
-- **«Esta solicitud puede necesitar la aprobación de…»** — sigue el proceso normal desde el principio, y su aprobación **se puede pedir más adelante, antes de que se compre**. Queda igual **marcada fuera de política** y cuenta en el informe mensual de cumplimiento, así que la justificación se pide lo mismo.
+- **Sin OT:** el recuadro dice **«Esta solicitud necesita la aprobación de…»** y la solicitud **queda en espera**. Es lo que se explica aquí abajo.
+- **Con OT** (el viaje se le cobra a un cliente): **no espera** esa aprobación y sigue el proceso normal desde el principio. Queda igual **marcada fuera de política** y cuenta en el informe mensual de cumplimiento, así que la justificación se pide lo mismo.
 
 Si queda en espera, al enviar:
 
@@ -377,7 +377,7 @@ Puedes elegir varias cosas a la vez. Para algo distinto (por ejemplo, quitar el 
 - Si el tiquete **todavía no se compró**, nadie ha volado: puedes cambiar **todo el viaje** aunque la fecha de ida ya haya llegado o ya no dé tiempo. Solo tienes que elegir una **fecha de ida nueva** que sí dé tiempo.
   En tu panel ese viaje dice **IDA VENCIDA · SE PUEDE CAMBIAR** (no «abandonada»), mientras la fecha de regreso no haya pasado.
 - No puedes poner una fecha que ya pasó. Si ya viajaste en otra fecha (por ejemplo, porque no había tiquete el día que pediste), llama al área de compras: lo registra a tu nombre.
-- **Después del plazo, solo puedes alargar el viaje** (#A129), si el tiquete ya está comprado y el regreso es de hoy en adelante: un regreso más tarde (otro día, u otra hora el mismo día) y, si hace falta, otro hospedaje. Sirve, por ejemplo, cuando un trabajo se extiende y hay que quedarse un día más. Como se pide tarde, **además de tu jefe lo puede aprobar quien aprueba las excepciones a la política** (hoy Alejandro Gómez); el portal te lo dice al pedirlo. Al enviarlo, llama al área de compras para que lo gestione ese mismo día.
+- **Después del plazo, solo puedes alargar el viaje** (#A129), si el tiquete ya está comprado y el regreso es de hoy en adelante: un regreso más tarde (otro día, u otra hora el mismo día) y, si hace falta, otro hospedaje. Sirve, por ejemplo, cuando un trabajo se extiende y hay que quedarse un día más. Como se pide tarde, **si el viaje no lleva OT, además de tu jefe lo aprueba quien aprueba las excepciones a la política** (hoy Alejandro Gómez). Al enviarlo, llama al área de compras para que lo gestione ese mismo día.
 - Cualquier otro cambio después del plazo (la ida, el destino, el equipaje o regresar antes) no se puede pedir en el portal. **Solo si es urgente**, te muestra a quién llamar y en qué orden: primero el área de compras y, si no responde, el director de compras, con sus celulares. El área de compras lo registra a tu nombre.
 
 La ventana te dice, viaje por viaje, hasta cuándo puedes pedir el cambio.
@@ -494,7 +494,7 @@ Puntos clave:
 
 ### 9.5 Solicitud urgente fuera de política
 
-A veces hay emergencias que no esperan 8 días. Puedes crear la solicitud igual, pero **puede quedar en espera** hasta que la apruebe quien aprueba las excepciones (hoy Alejandro Gómez de Greiff). El recuadro ámbar del formulario te dice si es tu caso. Ver [§2.4](#24-fechas-y-horario).
+A veces hay emergencias que no esperan 8 días. Puedes crear la solicitud igual. **Si no lleva OT, queda en espera** hasta que la apruebe quien aprueba las excepciones (hoy Alejandro Gómez de Greiff), y él puede negarla, sobre todo si es un viaje para dentro de pocos días. Si el viaje se le cobra a un cliente, escribe su OT en el campo «Orden de trabajo»: así no espera. Ver [§2.4](#24-fechas-y-horario).
 
 Recomendaciones:
 

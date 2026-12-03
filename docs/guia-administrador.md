@@ -115,9 +115,9 @@ Estos se ejecutan automáticamente en horario laboral. Ya están configurados.
 | `sendPendingConsultReminders` | Recordatorio al usuario sobre consultas pendientes (continuar/anular tras denegación de cambio). |
 | `procesarAprobacionesPolitica` | (#A100) Suelta las que esperan y tienen OT (#A136), deniega las solicitudes fuera de plazo vencidas y le manda al CFO el resumen de las que esperan su aprobación, solo en horario laboral (`isWorkingHour`). El primer día hábil de cada mes envía además el informe mensual de cumplimiento (#A101). Se crea **a mano** en Activadores (Según tiempo, cada 2 horas), con la misma cuenta de los demás activadores. El **menú 13** muestra los pasos. |
 
-### 5.1 Órdenes de trabajo y el CFO (#A136, #A137) — **no va en las guías publicadas**
+### 5.1 Órdenes de trabajo y el CFO (#A136, #A137)
 
-**Esto no se escribe en ninguna guía que abra un viajero.** Está aquí porque esta guía es la única que no se publica en `public/manuales/` (ver #A130).
+**Hasta el 3-dic esto no se escribía en ninguna guía publicada.** Ese día cambió: Alejandro le había escrito a toda la organización que con la OT aprueba solo, y el correo de #A139 lo dijo también. Desde entonces las guías y la infografía dicen abiertamente que **sin OT** la solicitud fuera de plazo espera a Alejandro (y él puede negarla) y que con la OT del cliente no espera (decisión de David). Aquí queda el detalle técnico.
 
 **La regla (28-nov-2026, pedido de Yurani por Alejandro Gómez):** una solicitud nueva **con OT válida no espera** la aprobación de la excepción por anticipación. El viaje lo paga el cliente, no el presupuesto de la unidad — la misma razón por la que una OT ya exime del voto del responsable de presupuesto (`_esOTValida_`, acuerdo con Yurani del 21-may). Yurani: *«todos los que tengan OT (que es lo que los clientes van a pagar), que los deje avanzar sin problema, sin aprobado»*.
 
@@ -125,7 +125,7 @@ Estos se ejecutan automáticamente en horario laboral. Ya están configurados.
 
 - La solicitud queda **marcada fuera de política** (`VIOLACION POLITICA = SI`) y **cuenta igual en el informe mensual** de cumplimiento (#A101).
 - El formulario **sigue pidiendo la justificación** obligatoria y la guarda en `JUSTIFICACION ANTICIPACION`.
-- El aviso ámbar del formulario **se ve igual**; lo único distinto es que dice *«puede necesitar la aprobación de…»* en vez de *«necesita»*. En las guías publicadas y en la infografía la anticipación quedó redactada igual de hedgeada: *«puede quedar en espera»*. **Nunca escribir allí que la OT exime.**
+- El aviso ámbar del formulario **se ve igual**; lo único distinto es que dice *«puede necesitar la aprobación de…»* en vez de *«necesita»*. Hasta el 3-dic, las guías y la infografía decían *«puede quedar en espera»*; desde ese día dicen la regla completa (ver arriba).
 - La OT tiene que estar **bien escrita** (compuerta estricta de #A66, `OT-<EE><CCC>-<NÚMERO>`): un texto que empiece por «OT» no exime y además no deja crear la solicitud.
 - El voto del CFO por **tarifa superior** (#A95/#A100) y por un **cambio pedido después del plazo** (#A129) no cambian: ahí sí se le pide, y por eso el «puede» del aviso es cierto.
 

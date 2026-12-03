@@ -4645,6 +4645,14 @@ olvido o decisión.
 
   Si un viaje claramente de un cliente llega con esa confirmación, se nota en el momento de aprobar.
 - **Medición (#A138):** `detenido_ot_falta` cuenta las OT que se escribieron gracias a la pregunta (error evitado).
+- **Las guías ahora lo dicen abiertamente** (David, 3-dic, después del correo a la organización). Antes, por la reserva de #A136, la
+  anticipación decía «puede quedar en espera». Ahora la guía del usuario, la del área de compras y la infografía dicen que **sin OT** la
+  solicitud fuera de plazo espera a Alejandro y él puede negarla, que con la OT del cliente no espera, y que sin OT la tarifa superior y
+  el cambio tarde también los aprueba él. De paso se corrigió una frase falsa desde #A137: la guía del usuario decía que con OT la
+  aprobación de Alejandro «se puede pedir más adelante, antes de que se compre». Con OT nunca se le pide.
+  - **Queda igual el recuadro del formulario con OT:** sigue diciendo «puede necesitar la aprobación de…» y «puede requerir… antes de que
+    se compre». Desde #A137 eso tampoco es cierto, porque con OT no se le pide nada al CFO. Cambiarlo toca la app; queda para cuando
+    David lo apruebe.
 - **Menú 12** crea también la columna.
 
 **Verificado:**
