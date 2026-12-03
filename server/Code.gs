@@ -5157,9 +5157,24 @@ function getStandardSubject(data) {
     const id = data.requestId || data.id;
     const isHotelOnly = data.requestMode === 'HOTEL_ONLY';
     const tipo = isHotelOnly ? 'Solicitud de Hospedaje' : 'Solicitud de Viaje';
-    let subject = `${tipo} ${id} - ${data.requesterEmail} - ${data.company} ${data.site}`;
+    let subject = `${tipo} ${id}${_subjectWorkOrderTag_(data.workOrder)} - ${data.requesterEmail} - ${data.company} ${data.site}`;
     if (data.isInternational) subject += " [INTERNACIONAL]";
     return subject;
+}
+
+/**
+ * #A140 (David, 3-dic): con OT, que se vea en el asunto de todos los correos de la solicitud —el de aprobación,
+ * los recordatorios, los avisos—. Alejandro, 2-dic: las que se le cobran al cliente las aprueba «siempre que en el
+ * asunto o la descripción de la solicitud se indique… el número de la OT».
+ * Solo el número, entre corchetes: David quitó «se cobra al cliente» porque no está seguro de que toda OT lo sea.
+ * Va pegado al ID, no al final, para que se vea en la bandeja aunque Gmail corte el asunto. Es la misma OT que
+ * exime del presupuesto (_esOTValida_). Todos los correos usan esta función, así el hilo de Gmail no se parte.
+ * Sin saltos de línea y con tope de largo: una OT vieja puede traer cualquier texto.
+ */
+function _subjectWorkOrderTag_(workOrder) {
+    if (!_esOTValida_(workOrder)) return '';
+    const ot = String(workOrder).replace(/\s+/g, ' ').trim().toUpperCase().substring(0, 40);
+    return ` [${ot}]`;
 }
 
 function sendEmailRich(to, subject, htmlBody, cc) {

@@ -531,6 +531,10 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     la app llega el nombre, nunca el correo. Con la clave `noWorkOrderDeclared` presente y sin OT, el servidor rechaza si no viene en
     `true`. El formulario solo pregunta si el arranque trae `workOrderPrompt`. No pregunta en los cambios. David: *«no nos sale
     rentable contratar a alguien que los persiga»*: la responsabilidad es de quien marcó la casilla.
+  - **Con OT, el asunto de todos los correos lo dice** (#A140, David, 3-dic, por lo que pidió Alejandro): `getStandardSubject` agrega
+    el número de la OT entre corchetes (`[OT-CUBTA-110256]`) pegado al ID; **solo el número**, sin «se cobra al cliente» (David no
+    está seguro de que toda OT lo sea). Todos los correos de la solicitud usan esa función: no armar un asunto aparte (se parte
+    el hilo de Gmail).
 - **Informe mensual de cumplimiento de la política** (#A101; Alejandro, 13-oct: *«se publicará cada mes»*; decisiones de David
   del 14-oct). Sale solo el **primer día hábil del mes** (festivos de Colombia; el de octubre, el martes 3-nov), en horario laboral,
   con la pasada de `procesarAprobacionesPolitica` (sin activador aparte), para quien aprueba (`budgetApproverEmail`) con copia a
@@ -930,12 +934,21 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-03)
 
-- **#A139 (sin OT, a conciencia) en `main`, pendiente de pegar `Code.gs` (3-dic).** Lo pidieron Yurani y David por SOL-000826. Pegar
-  `Code.gs` → Guardar → versión nueva del web app; sin menús. Hasta que se pegue, el formulario no pregunta (el arranque no trae
-  `workOrderPrompt`). **No se vio la ventana en un navegador** (en el Mac no hay Chrome ni la exportación para `prueba:local`): mirarla
-  la primera vez en producción. **Siguiente paso sin código:** el correo de Yurani a GDM, Postventa e Ingeniería. Ya no tiene que
-  pedirles que escriban la OT en el asunto: el portal se la pide. Basta contarles que les va a preguntar, y que si marcan que no se le
-  cobra a un cliente queda a su nombre.
+- **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): frontend desplegado el 3-dic; `Code.gs` pendiente.**
+  David lo pega **cuando Yurani dé el visto bueno** (le mostró la ventana y el borrador del correo). Mientras tanto no cambia nada para
+  nadie: el formulario no pregunta (el arranque no trae `workOrderPrompt`) y los correos salen con el asunto de siempre. Lo único que se
+  adelantó son las guías del botón «Ayuda», que ya describen la pregunta y la OT en el asunto.
+  - **Pasos para dejarlo en vivo:** `git pull` (por si otra sesión subió algo: va todo junto) → copiar `server/Code.gs` completo → editor
+    de Apps Script → pegar → Guardar → Implementar → Administrar implementaciones → editar la del web app → Versión: nueva → Implementar.
+    Sin menús: la columna `DECLARACION SIN OT` se crea sola la primera vez (o con el menú 12). Aprovechar para borrar el archivo con
+    `bajarDiegoAAnalista` (ver abajo).
+  - **Cómo comprobarlo:** abrir el formulario, llenar un viaje sin OT y tocar *Crear Solicitud* → sale «¿Este viaje se le cobra a un
+    cliente?» (se puede cerrar con «Volver al formulario» sin crear nada). Y en el siguiente correo de una solicitud con OT, el asunto
+    trae `[OT-…]` pegado al número. **La ventana no se ha visto en un navegador** (en el Mac no hay Chrome ni la exportación para
+    `prueba:local`): mirarla esa primera vez.
+  - **Después:** que Yurani mande el correo a GDM, Postventa e Ingeniería (el borrador quedó en la conversación del 3-dic: la OT va en el
+    campo «Orden de trabajo», no en las observaciones; el portal pregunta; la confirmación queda a nombre de quien la marca). Que le
+    cuente a Alejandro que «en el asunto o la descripción» no lo reconoce el sistema: solo el campo.
   - Alejandro escribió a toda la organización que con la OT las aprueba solo. La reserva de #A136 («no decir que la OT exime») quedó
     superada por él. La ventana dice lo que dijo David: sin OT, el costo va a la unidad y «podría tener retrasos».
 - **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo
@@ -967,13 +980,19 @@ autorización) y verificar antes de crear una versión nueva del web app.
   - **Para revisar en la próxima exportación:** que `CONSTANCIA AVISOS` tenga «Entendidos» del aviso `medicion-uso-2026-12` y que `REGISTRO USO` tenga filas. Si no tiene, el error está en la medición, no en el despliegue.
   - **El nivel de los 46 sin nivel: David decidió no hacerlo** (3-dic: «no tengo tiempo… tampoco lo creo importante»). Cuentan como
     «sin nivel» en los informes. `Rastreo.gs`: pegado el 3-dic.
-- **#A138, entrega 2 (antes del 22-dic, decisión de David del 30-nov):**
+- **#A138, entrega 2: EN PAUSA, sin fecha** (David, 3-dic: ya presentó el reporte semestral de ejecución de tareas; se hace solo si él
+  lo pide). La medición de la entrega 1 sigue registrando en `REGISTRO USO`, así que cuando se haga habrá historia. **Lo único que no es
+  opcional es el borrado a los 13 meses:** el aviso de #A138 le promete a la gente que el detalle se guarda 13 meses (Ley 1581 de 2012).
+  Los primeros registros son del 30-nov-2026 y vencen el **30-dic-2027**: ese borrado (en `cleanupExpiredPropsWeekly`) hay que hacerlo
+  antes, haya o no entrega 2. Lo que era la entrega 2 (detalle en `BUG_REPORT.md` #A138, «Sigue», y el plan común en ReporteDiario,
+  `informes/logros-H2-2026/medicion-proximo-semestre.md`):
   - el cierre mensual `METRICAS MES`, con las columnas del estándar. Se calcula el día 1 en la pasada de `procesarAprobacionesPolitica`, no se borra y se baja en CSV y .xlsx;
-  - el reporte en **Métricas**, solo para administradores. El detalle por persona lo ven solo `MED_DETAIL_ALLOWED`;
-  - el borrado del detalle a los 13 meses, en la limpieza semanal.
+  - el reporte en **Métricas**, solo para administradores: por mes, nivel, rol y tarea; horas liberadas; pesos con tarifas editables;
+    errores evitados (incluye `detenido_ot_falta` de #A139); procesos automáticos; CSV y .xlsx. El detalle por persona, solo
+    `MED_DETAIL_ALLOWED`;
+  - el borrado del detalle a los 13 meses, en la limpieza semanal (este, con fecha: ver arriba).
 
-  Le pidió a la sesión del reporte diario (`reportediario-…`) que le avise con cada entrega. **El 3-dic David no la recordaba** (se decidió
-  en la sesión del PC): se le explicó; **confirmar con él que sigue en pie antes de construirla.**
+  La sesión del reporte diario (`reportediario-…`) había pedido que le avisaran con cada entrega: ya no hace falta mientras esté en pausa.
 - **SOL-000822 (1-dic):**
   - **El caso:** Juan Manuel Botero (Ingenergía) viaja de Bogotá a Barranquilla del 3 al 5 de diciembre. Alejandro negó la excepción por anticipación. Mauricio Isaza (Gerencia General) le autorizó a Yurani, por WhatsApp, que Juan Manuel asista en su reemplazo.
   - **Por qué no se reabre:** una negada no se reabre (#A77). Editar el estado en la hoja mezclaría la negación y la compra en la misma fila.

@@ -4602,7 +4602,8 @@ Nada registraba el tiempo de trabajo. El cupo de SerpApi agotado no escribe fila
 
 ## **#A139 — Sin orden de trabajo, a conciencia: el formulario pregunta y quien no la pone lo confirma**
 **Fecha:** 2026-12-03 · **Pedido por:** Yurani y David (2-dic), por el caso SOL-000826 ·
-**Estado:** En `main`, pendiente de pegar `Code.gs` en Apps Script.
+**Estado:** Frontend desplegado el 2026-12-03; `Code.gs` pendiente: David lo pega cuando Yurani dé el visto bueno (hasta entonces el
+formulario no pregunta).
 
 **Síntoma:**
 - Oscar pidió un viaje Bogotá–Rionegro (3 al 6-dic, servicio en Arclad) que se le cobra al cliente, y no escribió la OT.
@@ -4673,3 +4674,36 @@ sola la primera vez (o con el menú 12).
 - **Frontend nuevo + `Code.gs` anterior:** el arranque no trae `workOrderPrompt`, así que el formulario no pregunta. Todo sigue como hoy.
 - **`Code.gs` nuevo + frontend anterior:** la app anterior no manda la clave. El servidor crea como antes, sin constancia, hasta que cada
   quien recarga (sale el aviso de versión nueva, #A124).
+
+---
+
+## **#A140 — Con orden de trabajo, el asunto de los correos lo dice**
+**Fecha:** 2026-12-03 · **Pedido por:** David, para cumplir lo que pidió Alejandro el 2-dic (*«las excepciones en las que el tiquete se le
+cobra al cliente las apruebo de manera automática, siempre que en el asunto o la descripción de la solicitud se indique que el tiquete se
+cobra al cliente y el número de la OT»*) · **Estado:** Frontend desplegado el 2026-12-03 (no cambia nada); `Code.gs` pendiente, con #A139.
+
+**Síntoma:** la OT solo aparecía dentro del correo, en una fila de «Detalles del caso». Desde la bandeja de entrada, quien aprueba no
+sabía si el viaje se le cobraba a un cliente.
+
+**Fix:** `getStandardSubject` le agrega, pegado al ID, **el número de la OT entre corchetes** cuando la solicitud tiene una OT válida
+(`_esOTValida_`, la misma que exime del presupuesto). Ejemplo: `Solicitud de Viaje SOL-000826 [OT-CUBTA-110256] - oscar@… - Equitel BOGOTA`.
+- **Solo el número** (David, 3-dic): la primera versión decía además «SE COBRA AL CLIENTE», y David lo quitó porque no está seguro de
+  que toda OT se le cobre a un cliente.
+- Va pegado al ID y no al final, para que se vea en la bandeja aunque Gmail corte el asunto.
+- **Todos** los correos de la solicitud arman el asunto con esa función: el de aprobación, los recordatorios, los avisos de decisión y
+  los del solicitante y el área de compras. Así el hilo de Gmail sigue siendo uno.
+- Sin saltos de línea y con tope de 40 caracteres, porque una OT vieja puede traer cualquier texto.
+- **Efecto de una sola vez:** en una solicitud con OT que ya tenía correos antes del despliegue, el siguiente correo abre un hilo nuevo
+  (cambió el asunto).
+
+**Verificado:**
+- `tools/check-policy-approval.cjs` (sección 15):
+  - con OT, el asunto exacto;
+  - sin OT, con «N/A» o vacío, el de siempre;
+  - solo hospedaje e internacional conservan lo suyo;
+  - una OT con salto de línea no rompe el encabezado;
+  - el correo real de aprobación (`sendApprovalRequestEmail`) lleva la marca.
+- Probado al revés: sin la marca fallan 3 comprobaciones.
+- `npm run verify` en verde.
+
+**Despliegue:** pegar `Code.gs` → versión nueva del web app, con #A139. No hay menú que correr. El frontend no cambia por esto.

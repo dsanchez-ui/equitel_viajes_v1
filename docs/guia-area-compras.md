@@ -307,6 +307,7 @@ Desde el 3-dic-2026 (pedido de Yurani; caso SOL-000826) nadie envía una solicit
 - La confirmación **queda en la solicitud con nombre y hora**: en el detalle, junto a los datos corporativos, dice **«Sin OT — … confirmó el … que no se le cobra a ningún cliente»**. Lo mismo lee el aprobador en el correo y en «Mis aprobaciones», y quien aprueba las excepciones en su resumen.
 - Si un viaje que claramente es de un cliente llega con esa confirmación, la responsabilidad es de quien la marcó: no hace falta perseguirlo.
 - Las solicitudes de cambio no preguntan: traen la OT de la original.
+- **Con OT, el asunto de todos los correos de la solicitud lleva el número** (#A140): `Solicitud de Viaje SOL-000826 [OT-CUBTA-110256] - …`. Así quien aprueba lo ve desde la bandeja de entrada (lo pidió Alejandro Gómez).
 - Hoja de cálculo: columna `DECLARACION SIN OT` (`SI · correo · fecha`; vacía = trae OT o se creó antes). La crea el sistema la primera vez, o el **menú 12**. No editar.
 
 ---

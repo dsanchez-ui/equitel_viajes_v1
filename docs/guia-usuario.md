@@ -160,7 +160,7 @@ Para solicitudes **"Solo Hospedaje"**, el hospedaje es obligatorio (es lo único
 - **Centro de costos:** se filtra según la unidad de negocio. Selecciona el que cubre este viaje.
   - Si el viaje se reparte entre varios CC, hay una opción **"VARIOS"** al final del listado. Al seleccionarla, el portal te muestra un campo donde puedes escribir los CC separados por coma (ej: `12345 - Proyecto A, 67890 - Proyecto B`).
   - Si la unidad que eliges **no es la del primer pasajero**, el portal te avisa: el costo se carga a esa unidad y, además del aprobador de siempre, la solicitud la aprueba el **responsable de esa unidad**. Ver [9.8](#98-cargar-el-viaje-a-otra-unidad).
-- **Orden de trabajo (OT):** si el viaje **se le cobra a un cliente**, escribe aquí el número de la OT (formato `OT-CUBTA-110256`). Así el costo se carga a la orden de trabajo y no al presupuesto de tu unidad. Si el viaje no se le cobra a nadie, déjalo vacío: al enviar, el portal te lo va a preguntar (ver [2.8](#28-enviar-la-solicitud)).
+- **Orden de trabajo (OT):** si el viaje **se le cobra a un cliente**, escribe aquí el número de la OT (formato `OT-CUBTA-110256`). Así el costo se carga a la orden de trabajo y no al presupuesto de tu unidad, y todos los correos de la solicitud llevan el número en el asunto (`[OT-CUBTA-110256]`). Si el viaje no se le cobra a nadie, déjalo vacío: al enviar, el portal te lo va a preguntar (ver [2.8](#28-enviar-la-solicitud)).
 
 ### 2.7 Observaciones / motivo del viaje
 

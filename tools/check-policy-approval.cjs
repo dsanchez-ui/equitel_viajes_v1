@@ -785,6 +785,28 @@ function main() {
   ok('la pregunta: «Enviar sin OT» no se activa sin marcar la confirmación', /disabled=\{!confirmed\}/.test(PROMPT) && /no se le cobra a ningún cliente/.test(PROMPT));
   ok('servidor: el arranque del formulario anuncia la pregunta', /out\.workOrderPrompt = true;/.test(SRC));
 
+  // 15. #A140 — Con OT, el asunto de todos los correos lo dice (lo pidió Alejandro: «que se indique… el número de la OT»)
+  const subj = (over) => ctx.getStandardSubject(Object.assign({ requestId: 'SOL-000826', requesterEmail: 'ana@p.co', company: 'Equitel', site: 'BOGOTA' }, over || {}));
+  eq('asunto con OT: el número de la OT entre corchetes, pegado al ID', subj({ workOrder: OT }),
+    'Solicitud de Viaje SOL-000826 [OT-CUBTA-110256] - ana@p.co - Equitel BOGOTA');
+  eq('asunto sin OT, con N/A o vacío: igual que siempre', [subj({}), subj({ workOrder: 'N/A' }), subj({ workOrder: '  ' })],
+    Array(3).fill('Solicitud de Viaje SOL-000826 - ana@p.co - Equitel BOGOTA'));
+  eq('asunto: solo hospedaje e internacional conservan lo suyo',
+    [subj({ workOrder: OT, requestMode: 'HOTEL_ONLY' }), subj({ workOrder: OT, isInternational: true })],
+    ['Solicitud de Hospedaje SOL-000826 [OT-CUBTA-110256] - ana@p.co - Equitel BOGOTA',
+      'Solicitud de Viaje SOL-000826 [OT-CUBTA-110256] - ana@p.co - Equitel BOGOTA [INTERNACIONAL]']);
+  ok('asunto: una OT vieja con saltos de línea no rompe el encabezado', !/[\r\n]/.test(subj({ workOrder: 'OT 12\nBcc: x@y.co' })));
+  // El correo real que le llega al aprobador
+  r = create(inWindow({ workOrder: OT }));
+  const SUBJ_OT = r.data;
+  setCell(SUBJ_OT, 'STATUS', 'PENDIENTE_APROBACION'); setCell(SUBJ_OT, 'COSTO COTIZADO PARA VIAJE', 600000);
+  setCell(SUBJ_OT, 'CORREO DE QUIEN APRUEBA (AUTOMÁTICO)', 'jefe@p.co');
+  log.mails.length = 0;
+  reset();
+  ctx.sendApprovalRequestEmail(ctx.mapRowToRequest(rowOf(SUBJ_OT)));
+  const apMail = log.mails.find((m) => /APROBACIÓN REQUERIDA/.test(m.subject));
+  ok('el correo de aprobación lleva la OT en el asunto', !!apMail && apMail.subject.indexOf(SUBJ_OT + ' [OT-CUBTA-110256]') !== -1);
+
   if (failures.length) {
     console.error('✗ Aprobación del CFO por la política (#A100): ' + failures.length + ' falla(s):');
     failures.forEach((f) => console.error('  - ' + f));
