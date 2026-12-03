@@ -1,7 +1,10 @@
 # Correo de Yurani sobre la OT en las solicitudes (#A139, #A140)
 
-> Borrador que David le pasó a Yurani el 3-dic-2026, después de desplegar #A139 y #A140, para que lo mande a quienes piden
-> viajes, sobre todo en GDM, Postventa e Ingeniería. Lo pidió Alejandro Gómez el 2-dic (caso SOL-000826). No se publica en la app.
+> Versión final del 3-dic-2026, después de desplegar #A139 y #A140. Lo revisó Yurani y lo manda **David** a quienes piden viajes,
+> sobre todo en GDM, Postventa e Ingeniería, con copia a Alejandro Gómez y Yurani. Lo pidió Alejandro el 2-dic (caso SOL-000826).
+> Yurani agregó el aviso de la anticipación («si no pone esos datos y no está cumpliendo la política de tiempo, deberá ser aprobado por
+> CFO»); David: *«si es un viaje de ya para ya y no le ponen la OT, Alejo tiene la libertad de negarles»*. Copia en Word para pegar en
+> Gmail: «Correo OT - solicitudes de viaje.docx», en Descargas del Mac (no va al repo). No se publica en la app.
 >
 > A propósito, no repite lo que pidió Alejandro de poner la OT «en el asunto o la descripción»: el sistema solo reconoce el campo
 > «Orden de trabajo». Escrita en las observaciones, la OT no evita la espera y él terminaría aprobando a mano otra vez.
@@ -12,8 +15,8 @@
 
 Hola a todos:
 
-Cuando un viaje se le va a cobrar a un cliente, la solicitud en la plataforma de viajes debe llevar el número de la **orden de trabajo
-(OT)**. Así el costo se carga a la OT y no al presupuesto de su unidad, y se evitan retrasos en el trámite.
+Por indicación de Alejandro Gómez y Yurani Prieto: cuando un viaje se le va a cobrar a un cliente, la solicitud en la plataforma de
+viajes debe llevar el número de la **orden de trabajo (OT)**. Así el costo se carga a la OT y no al presupuesto de su unidad, y se evitan retrasos en el trámite.
 
 **Cómo hacerlo**
 
@@ -21,6 +24,12 @@ Cuando un viaje se le va a cobrar a un cliente, la solicitud en la plataforma de
    de la empresa y las 3 de la ciudad, guion y el número.
 2. **Tiene que ir en ese campo.** Si lo escribe en las observaciones o en el motivo del viaje, el sistema no lo reconoce.
 3. Si no tiene el número a la mano, pídaselo a quien coordina el servicio antes de enviar la solicitud.
+
+**Si no pone la OT y el viaje se pide con poca anticipación**
+
+Si la solicitud no lleva OT y se pide con menos anticipación de la que exige la política de viajes (**8 días** para viajes nacionales y
+**30** para internacionales), queda en espera de la **aprobación de Alejandro Gómez** antes de que el área de compras la gestione, y él
+puede negarla, sobre todo si es un viaje para dentro de pocos días. El formulario se lo avisa antes de enviar.
 
 **Lo que cambia desde hoy**
 
@@ -32,10 +41,4 @@ Cuando un viaje se le va a cobrar a un cliente, la solicitud en la plataforma de
 
 Cualquier duda, con gusto la resolvemos.
 
-Yurani
-
----
-
-**Para Alejandro (opcional, una línea de Yurani):** para que el sistema la reconozca, la OT tiene que ir en el campo «Orden de trabajo»
-del formulario, no en el asunto ni en la descripción. Desde hoy la plataforma la pide antes de enviar, y el número sale en el asunto de
-los correos de aprobación.
+David Sánchez

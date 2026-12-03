@@ -938,8 +938,11 @@ autorización) y verificar antes de crear una versión nueva del web app.
   pegó `Code.gs` y publicó la versión nueva el mismo día, con el visto bueno de Yurani. **Falta confirmar en pantalla** (desde afuera no se
   ve: todo lo nuevo del servidor es interno): un viaje completo sin OT → *Crear Solicitud* → debe salir «¿Este viaje se le cobra a un
   cliente?» → «Volver al formulario» (no crea nada). Con el usuario PRUEBA1. El archivo con `bajarDiegoAAnalista` sigue publicado.
-  - **El correo de Yurani** (con el visto bueno de ella, 3-dic): [docs/correo-ot-yurani-2026-12-03.md](docs/correo-ot-yurani-2026-12-03.md),
-    con una línea para Alejandro: «en el asunto o la descripción» no lo reconoce el sistema, solo el campo «Orden de trabajo».
+  - **El correo a quienes piden viajes** lo manda **David** (Yurani lo revisó y le pidió enviarlo, 3-dic), con copia a Alejandro y
+    Yurani: [docs/correo-ot-yurani-2026-12-03.md](docs/correo-ot-yurani-2026-12-03.md). Dice que la OT va en el campo «Orden de
+    trabajo» (no en el asunto ni la descripción) y, como pidió Yurani, que sin OT y con poca anticipación espera a Alejandro y él puede
+    negarla. **Ya se dice abiertamente que la OT exime de esa espera**; las guías del botón «Ayuda» siguen diciendo «puede quedar en
+    espera»: no se contradicen, pero se podrían volver más claras si David quiere.
   - Alejandro escribió a toda la organización que con la OT las aprueba solo. La reserva de #A136 («no decir que la OT exime») quedó
     superada por él. La ventana dice lo que dijo David: sin OT, el costo va a la unidad y «podría tener retrasos».
 - **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo
