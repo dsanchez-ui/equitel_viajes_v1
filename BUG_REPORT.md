@@ -4602,8 +4602,8 @@ Nada registraba el tiempo de trabajo. El cupo de SerpApi agotado no escribe fila
 
 ## **#A139 — Sin orden de trabajo, a conciencia: el formulario pregunta y quien no la pone lo confirma**
 **Fecha:** 2026-12-03 · **Pedido por:** Yurani y David (2-dic), por el caso SOL-000826 ·
-**Estado:** Frontend desplegado el 2026-12-03; `Code.gs` pendiente: David lo pega cuando Yurani dé el visto bueno (hasta entonces el
-formulario no pregunta).
+**Estado:** **Desplegado el 2026-12-03** (frontend build `2b6e2c3a`; David pegó `Code.gs` y publicó la versión nueva del web app con el
+visto bueno de Yurani).
 
 **Síntoma:**
 - Oscar pidió un viaje Bogotá–Rionegro (3 al 6-dic, servicio en Arclad) que se le cobra al cliente, y no escribió la OT.
@@ -4680,7 +4680,7 @@ sola la primera vez (o con el menú 12).
 ## **#A140 — Con orden de trabajo, el asunto de los correos lo dice**
 **Fecha:** 2026-12-03 · **Pedido por:** David, para cumplir lo que pidió Alejandro el 2-dic (*«las excepciones en las que el tiquete se le
 cobra al cliente las apruebo de manera automática, siempre que en el asunto o la descripción de la solicitud se indique que el tiquete se
-cobra al cliente y el número de la OT»*) · **Estado:** Frontend desplegado el 2026-12-03 (no cambia nada); `Code.gs` pendiente, con #A139.
+cobra al cliente y el número de la OT»*) · **Estado:** **Desplegado el 2026-12-03**, con #A139.
 
 **Síntoma:** la OT solo aparecía dentro del correo, en una fila de «Detalles del caso». Desde la bandeja de entrada, quien aprueba no
 sabía si el viaje se le cobraba a un cliente.

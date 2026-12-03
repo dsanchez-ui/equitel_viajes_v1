@@ -934,21 +934,12 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-03)
 
-- **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): frontend desplegado el 3-dic (build `2b6e2c3a`); `Code.gs` pendiente.**
-  David lo pega **cuando Yurani dé el visto bueno** (le mostró la ventana y el borrador del correo). Mientras tanto no cambia nada para
-  nadie: el formulario no pregunta (el arranque no trae `workOrderPrompt`) y los correos salen con el asunto de siempre. Lo único que se
-  adelantó son las guías del botón «Ayuda», que ya describen la pregunta y la OT en el asunto.
-  - **Pasos para dejarlo en vivo:** `git pull` (por si otra sesión subió algo: va todo junto) → copiar `server/Code.gs` completo → editor
-    de Apps Script → pegar → Guardar → Implementar → Administrar implementaciones → editar la del web app → Versión: nueva → Implementar.
-    Sin menús: la columna `DECLARACION SIN OT` se crea sola la primera vez (o con el menú 12). Aprovechar para borrar el archivo con
-    `bajarDiegoAAnalista` (ver abajo).
-  - **Cómo comprobarlo:** abrir el formulario, llenar un viaje sin OT y tocar *Crear Solicitud* → sale «¿Este viaje se le cobra a un
-    cliente?» (se puede cerrar con «Volver al formulario» sin crear nada). Y en el siguiente correo de una solicitud con OT, el asunto
-    trae `[OT-…]` pegado al número. **La ventana no se ha visto en un navegador** (en el Mac no hay Chrome ni la exportación para
-    `prueba:local`): mirarla esa primera vez.
-  - **Después:** que Yurani mande el correo a GDM, Postventa e Ingeniería (el borrador quedó en la conversación del 3-dic: la OT va en el
-    campo «Orden de trabajo», no en las observaciones; el portal pregunta; la confirmación queda a nombre de quien la marca). Que le
-    cuente a Alejandro que «en el asunto o la descripción» no lo reconoce el sistema: solo el campo.
+- **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): DESPLEGADOS el 3-dic.** Frontend build `2b6e2c3a`; David
+  pegó `Code.gs` y publicó la versión nueva el mismo día, con el visto bueno de Yurani. **Falta confirmar en pantalla** (desde afuera no se
+  ve: todo lo nuevo del servidor es interno): un viaje completo sin OT → *Crear Solicitud* → debe salir «¿Este viaje se le cobra a un
+  cliente?» → «Volver al formulario» (no crea nada). Con el usuario PRUEBA1. El archivo con `bajarDiegoAAnalista` sigue publicado.
+  - **El correo de Yurani** (con el visto bueno de ella, 3-dic): [docs/correo-ot-yurani-2026-12-03.md](docs/correo-ot-yurani-2026-12-03.md),
+    con una línea para Alejandro: «en el asunto o la descripción» no lo reconoce el sistema, solo el campo «Orden de trabajo».
   - Alejandro escribió a toda la organización que con la OT las aprueba solo. La reserva de #A136 («no decir que la OT exime») quedó
     superada por él. La ventana dice lo que dijo David: sin OT, el costo va a la unidad y «podría tener retrasos».
 - **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo
