@@ -934,7 +934,7 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-03)
 
-- **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): frontend desplegado el 3-dic; `Code.gs` pendiente.**
+- **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): frontend desplegado el 3-dic (build `2b6e2c3a`); `Code.gs` pendiente.**
   David lo pega **cuando Yurani dé el visto bueno** (le mostró la ventana y el borrador del correo). Mientras tanto no cambia nada para
   nadie: el formulario no pregunta (el arranque no trae `workOrderPrompt`) y los correos salen con el asunto de siempre. Lo único que se
   adelantó son las guías del botón «Ayuda», que ya describen la pregunta y la OT en el asunto.
