@@ -919,7 +919,15 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-12-02)
+### Para retomar (estado al 2026-12-03)
+
+- **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo
+  documentación). El web app publica las 219 funciones públicas del `Code.gs` de `main` y **una más que no está en el repo:
+  `bajarDiegoAAnalista`**, el script temporal de #A77 (14-sep) que se debía borrar después de correrlo. Repetido no cambia nada (Diego ya
+  es analista), pero es código en producción fuera del repo. **Para David, sin prisa:** borrar ese archivo del editor de Apps Script y,
+  la próxima vez que publique una versión del web app, desaparece. El panel móvil y el dashboard de costos vivos traen lo de #A138.
+  Cómo se revisó: la lista `functionNames` que Apps Script mete en cualquier página del web app (`?view=costs-dashboard`) contra las
+  funciones de nivel superior de `server/Code.gs`.
 
 - **Retomar en el Mac (2-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A138. El frontend en producción es
   el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
