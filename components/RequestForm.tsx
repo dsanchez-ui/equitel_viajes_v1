@@ -7,6 +7,7 @@ import { formatToYYYYMMDD, formatToDDMMYYYY, parseDate } from '../utils/dateUtil
 import { CityCombobox } from './CityCombobox';
 import { BudgetUsageBar, invalidateBudgetCache } from './BudgetUsageBar';
 import { PassportUploadModal } from './PassportUploadModal';
+import { WorkOrderPrompt } from './WorkOrderPrompt';
 import { validateWorkOrder, WORK_ORDER_PLACEHOLDER } from '../utils/workOrder';
 import { validateBirthdate, todayIsoLocal } from '../utils/birthdate';
 import { noteStopped } from '../utils/workTime';
@@ -225,6 +226,13 @@ export const RequestForm: React.FC<RequestFormProps> = ({
   // el servidor no la maneja (backend anterior): el formulario sigue como antes.
   const [policyApproval, setPolicyApproval] = useState<PolicyApprovalInfo | null>(null);
   const [policyJustification, setPolicyJustification] = useState<string>('');
+  // #A139: sin OT, preguntar al enviar. Solo si el servidor guarda la constancia (`workOrderPrompt` del arranque).
+  const [workOrderPromptOn, setWorkOrderPromptOn] = useState<boolean>(false);
+  const [otPromptOpen, setOtPromptOpen] = useState<boolean>(false);
+  // Quien crea confirmó que el viaje no se le cobra a ningún cliente (vale para este envío y sus reintentos).
+  const [noOtDeclared, setNoOtDeclared] = useState<boolean>(false);
+  // Al cerrar la pregunta se vuelve a enviar en el render siguiente, con el estado ya al día.
+  const [otResubmitTick, setOtResubmitTick] = useState<number>(0);
 
   // ===== MULTIDESTINO state =====
   const [multiDestino, setMultiDestino] = useState<boolean>(false);
@@ -297,6 +305,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         setCities(data.cities || []);
         setPolicyApproval(data.policyApproval && data.policyApproval.enabled ? data.policyApproval : null);
         setOtherUnitInfo(data.otherUnitCharges && Array.isArray(data.otherUnitCharges.units) ? data.otherUnitCharges : null);
+        setWorkOrderPromptOn(data.workOrderPrompt === true);
 
         const uniqueUnits = Array.from(new Set((data.costCenters || []).map(item => item.businessUnit)))
           .filter(u => isRealUnit(u)) // ni NA ni «-» (la fila VARIOS de «CDS vs UDEN»), #A133
@@ -1344,6 +1353,17 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       }
     }
 
+    // #A139: sin OT, no se envía por descuido. Va al final, cuando todo lo demás ya pasó: así la
+    // pregunta no sale para luego toparse con otro error. Los cambios de viaje no preguntan (traen la
+    // OT de la original).
+    const otNoWorkOrderKey = workOrderPromptOn && !isModification;
+    if (otNoWorkOrderKey && !normalizedWorkOrder && !noOtDeclared) {
+      setOtPromptOpen(true);
+      return;
+    }
+    // Clave presente = el servidor exige la constancia si no hay OT (patrón de #A70).
+    const noWorkOrderDeclaredPayload = otNoWorkOrderKey ? (!normalizedWorkOrder && noOtDeclared) : undefined;
+
     // ===== MULTIDESTINO: construir snapshot congelado y ejecutar el loop =====
     if (multiDestino) {
       // ANTI DOBLE-SUBMIT: setLoading SÍNCRONO antes del primer await (un
@@ -1366,6 +1386,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             // #A133: la unidad que paga (la dueña del centro de costos), la del viajero y, si se le preguntó, la que registró.
             ...(ouOn ? { businessUnit: chargePlan.chargedUnit, travelerUnit, ...(askUnit ? { passengerUnit: declaredUnit } : {}) } : {}),
             workOrder: normalizedWorkOrder,
+            noWorkOrderDeclared: noWorkOrderDeclaredPayload, // #A139
             requestMode: 'FLIGHT' as const,
             origin: leg.origin,
             destination: leg.destination,
@@ -1423,6 +1444,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         // #A133: la unidad que paga (la dueña del centro de costos), la del viajero y, si se le preguntó, la que registró.
         ...(ouOn ? { businessUnit: chargePlan.chargedUnit, travelerUnit, ...(askUnit ? { passengerUnit: declaredUnit } : {}) } : {}),
         workOrder: normalizedWorkOrder,
+        noWorkOrderDeclared: noWorkOrderDeclaredPayload, // #A139
         requestMode: requestMode,
         departureDate: formatToDDMMYYYY(formData.departureDate),
         isInternational,
@@ -1505,6 +1527,15 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       setLoading(false);
     }
   };
+
+  // #A139: al cerrar la pregunta por la OT («Agregar y enviar» o «Enviar sin OT») se vuelve a enviar.
+  // Va en un efecto, no en el clic: setFormData no se refleja dentro del mismo manejador, y aquí
+  // handleSubmit ya es el del render nuevo, con la OT escrita o la confirmación puesta.
+  useEffect(() => {
+    if (!otResubmitTick) return;
+    handleSubmit({ preventDefault: () => { /* sin evento real */ } } as unknown as React.FormEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otResubmitTick]);
 
   return (
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
@@ -2446,6 +2477,24 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         </div>
 
       </form>
+
+      {/* #A139: sin OT al enviar → escribirla o confirmar que no se le cobra a ningún cliente */}
+      <WorkOrderPrompt
+        open={otPromptOpen}
+        onUseWorkOrder={(ot) => {
+          noteStopped('ot_falta'); // #A138: la OT que faltaba y se agregó (error evitado)
+          setFormData(prev => ({ ...prev, workOrder: ot }));
+          setWorkOrderError(null);
+          setOtPromptOpen(false);
+          setOtResubmitTick(t => t + 1);
+        }}
+        onDeclareNoWorkOrder={() => {
+          setNoOtDeclared(true);
+          setOtPromptOpen(false);
+          setOtResubmitTick(t => t + 1);
+        }}
+        onBack={() => setOtPromptOpen(false)}
+      />
 
       {passportModal && (
         <PassportUploadModal

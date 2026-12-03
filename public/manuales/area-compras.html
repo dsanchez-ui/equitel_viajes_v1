@@ -406,6 +406,14 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li>El tiempo fuera de la plataforma (Aviatur, la página de la aerolínea, correos, llamadas) no se puede medir: queda declarado en el catálogo <code>MEDICION TAREAS</code>.</li>
 <li>Los informes van <strong>por nivel y rol</strong>. El detalle por persona lo ven solo Yurani Prieto, Diego Caballero y David Sánchez. El detalle se guarda 13 meses.</li>
 </ul>
+<h3>3.18 Solicitudes sin orden de trabajo (#A139)</h3>
+<p>Desde el 3-dic-2026 (pedido de Yurani; caso SOL-000826) nadie envía una solicitud sin OT por descuido. Si el campo <em>Orden de trabajo</em> está vacío, al tocar <em>Crear Solicitud</em> sale <strong>«¿Este viaje se le cobra a un cliente?»</strong>: se escribe la OT ahí mismo, o quien crea la solicitud marca <strong>«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»</strong> y la envía sin OT. También le sale a usted cuando registra un viaje.</p>
+<ul>
+<li>La confirmación <strong>queda en la solicitud con nombre y hora</strong>: en el detalle, junto a los datos corporativos, dice <strong>«Sin OT — … confirmó el … que no se le cobra a ningún cliente»</strong>. Lo mismo lee el aprobador en el correo y en «Mis aprobaciones», y quien aprueba las excepciones en su resumen.</li>
+<li>Si un viaje que claramente es de un cliente llega con esa confirmación, la responsabilidad es de quien la marcó: no hace falta perseguirlo.</li>
+<li>Las solicitudes de cambio no preguntan: traen la OT de la original.</li>
+<li>Hoja de cálculo: columna <code>DECLARACION SIN OT</code> (<code>SI · correo · fecha</code>; vacía = trae OT o se creó antes). La crea el sistema la primera vez, o el <strong>menú 12</strong>. No editar.</li>
+</ul>
 <hr>
 <h2>4. Capacidades exclusivas de SUPERADMIN</h2>
 <p>Los <strong>superadmins</strong> (configurados en <code>SUPER_ADMIN_EMAILS</code>) tienen capacidades adicionales que un analista normal no tiene. <strong>Saltar la etapa de aprobación ya no es una de ellas</strong> (#A77): solo Yurani Prieto y David Sánchez, ver 5.9.</p>
@@ -741,7 +749,7 @@ principal. Cuando el CFO decide, pasan a esta pestaña (y las denegadas, al filt
 <li><a href="./guia-hoja-calculo.md">Guía del Google Sheets</a> — qué se puede tocar a mano en la hoja y qué no.</li>
 </ul>
 <hr>
-<p><em>Última actualización: 2026-11-28</em></p>
+<p><em>Última actualización: 2026-12-03</em></p>
 
   </div>
 </body>

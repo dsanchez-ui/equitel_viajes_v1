@@ -136,6 +136,9 @@ export interface MyApprovalItem {
   unit: string;
   /** #A133: la unidad del viajero, solo si el viaje se carga a un centro de costos de otra unidad. */
   travelerUnit?: string;
+  /** #A139: se creó sin OT y quien la creó confirmó que no se le cobra a ningún cliente. */
+  noWorkOrderDeclared?: boolean;
+  noWorkOrderDeclaredBy?: string;
   costCenter: string;
   hotelOnly: boolean;
   requiresHotel: boolean;
@@ -518,6 +521,13 @@ export interface TravelRequest {
   cdsCostBase?: number;
   /** #A128: la última confirmación de costos con su soporte (null si no hay; undefined = el servidor aún no los recibe). */
   costEvidence?: CostEvidence | null;
+  /**
+   * #A139: sin OT a conciencia. En la creación, `noWorkOrderDeclared` es la confirmación del formulario (la clave
+   * presente activa la regla en el servidor). Al leer, la constancia: quién (nombre, nunca el correo) y cuándo.
+   */
+  noWorkOrderDeclared?: boolean;
+  noWorkOrderDeclaredBy?: string;
+  noWorkOrderDeclaredAt?: string;
 }
 
 /** #A128: un soporte del costo (imagen o PDF en la carpeta de la solicitud, enlace de solo lectura). */

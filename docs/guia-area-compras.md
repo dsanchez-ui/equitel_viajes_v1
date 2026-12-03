@@ -300,6 +300,15 @@ Desde el 30-nov-2026 (pedido de David) la plataforma mide **cuánto tiempo toma 
 - El tiempo fuera de la plataforma (Aviatur, la página de la aerolínea, correos, llamadas) no se puede medir: queda declarado en el catálogo `MEDICION TAREAS`.
 - Los informes van **por nivel y rol**. El detalle por persona lo ven solo Yurani Prieto, Diego Caballero y David Sánchez. El detalle se guarda 13 meses.
 
+### 3.18 Solicitudes sin orden de trabajo (#A139)
+
+Desde el 3-dic-2026 (pedido de Yurani; caso SOL-000826) nadie envía una solicitud sin OT por descuido. Si el campo *Orden de trabajo* está vacío, al tocar *Crear Solicitud* sale **«¿Este viaje se le cobra a un cliente?»**: se escribe la OT ahí mismo, o quien crea la solicitud marca **«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»** y la envía sin OT. También le sale a usted cuando registra un viaje.
+
+- La confirmación **queda en la solicitud con nombre y hora**: en el detalle, junto a los datos corporativos, dice **«Sin OT — … confirmó el … que no se le cobra a ningún cliente»**. Lo mismo lee el aprobador en el correo y en «Mis aprobaciones», y quien aprueba las excepciones en su resumen.
+- Si un viaje que claramente es de un cliente llega con esa confirmación, la responsabilidad es de quien la marcó: no hace falta perseguirlo.
+- Las solicitudes de cambio no preguntan: traen la OT de la original.
+- Hoja de cálculo: columna `DECLARACION SIN OT` (`SI · correo · fecha`; vacía = trae OT o se creó antes). La crea el sistema la primera vez, o el **menú 12**. No editar.
+
 ---
 ## 4. Capacidades exclusivas de SUPERADMIN
 
@@ -573,4 +582,4 @@ Desde los últimos cambios, el login distingue claramente: si falla por red, el 
 
 ---
 
-*Última actualización: 2026-11-28*
+*Última actualización: 2026-12-03*

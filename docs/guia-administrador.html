@@ -327,6 +327,15 @@ abre así desde el botón <em>Costos por Unidad</em>.</p>
 <p><strong>Las que quedaron atascadas.</strong> El motor de aprobación solo recalcula cuando alguien vota, así que una solicitud con OT que ya tenía el voto del jefe y esperaba únicamente al CFO se habría quedado quieta para siempre. <code>_policyUnblockWorkOrders_</code> corre en cada pasada del activador, dentro del mismo candado, y reevalúa esas filas con <code>reevaluarAprobacionPendiente</code> (la misma cuenta del motor). <strong>Si falta cualquier otro voto, no hace nada.</strong> Es idempotente y queda como red: después del despliegue no debería encontrar nada.</p>
 <p><strong>La OT le quita el sombrero de CFO, no el de jefe.</strong> Si Alejandro es el aprobador de área de quien viaja, se le sigue pidiendo su voto como cualquier jefe (rol <code>NORMAL</code>), tenga OT o no: lo que la OT apaga es el rol <code>BUDGET_OVERRUN</code>. Probado en <code>check-policy-approval.cjs</code>.</p>
 <p><strong>Dónde queda el control, entonces:</strong> en el informe mensual (la tarifa superior y el pedido fuera de plazo siguen contando), en el dashboard de costos (el viaje aparece en «Cargado a OT» <strong>con el número de la OT</strong>) y en el aprobador de área, que sigue votando siempre. <strong>Lo que se perdió:</strong> en un cambio después del plazo, el voto del CFO era la protección cuando el aprobador de área es la misma persona que pide (caso Mateo, #A129). Con OT ya no hay segundo par de ojos. Si eso llega a importar, la vuelta corta es volver a pedir el voto solo cuando quien pide es su propio aprobador.</p>
+<h4>Y quien no pone la OT, lo confirma (#A139, 3-dic)</h4>
+<p>Caso SOL-000826: Oscar pidió un viaje que se le cobra a un cliente y no escribió la OT; quedó esperando a Alejandro, que lo aprobó a mano y le pidió a Yurani avisarle a toda la organización. Desde entonces el formulario <strong>no deja enviar sin OT por descuido</strong>: si el campo está vacío, al enviar pregunta <em>«¿Este viaje se le cobra a un cliente?»</em> (<code>components/WorkOrderPrompt.tsx</code>). O se escribe la OT ahí (misma compuerta de #A66), o quien crea marca <em>«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»</em>.</p>
+<ul>
+<li><strong>La constancia la escribe el servidor</strong> (<code>_planNoWorkOrderDeclaration_</code>), con el correo de la sesión, en <code>DECLARACION SIN OT</code> (<code>SI · correo · fecha</code>); si la columna no se puede crear, va en OBSERVACIONES con <code>[SIN OT DECLARADO]</code>. La app recibe el nombre, nunca el correo.</li>
+<li><strong>La ven:</strong> el detalle de la solicitud, el resumen de los correos (<code>_getFullSummary</code>, lo que lee el aprobador), «Mis aprobaciones» y el resumen de excepciones del CFO.</li>
+<li><strong>El servidor también lo exige:</strong> con la clave <code>noWorkOrderDeclared</code> presente y sin OT, rechaza la solicitud si no viene en <code>true</code>. Sin la clave (una pestaña con la app anterior), crea como antes y sin constancia. El formulario solo pregunta si el arranque trae <code>workOrderPrompt</code>.</li>
+<li>No pregunta en las solicitudes de cambio (traen la OT de la original).</li>
+<li>Mide cuántas OT se recuperaron al preguntar: <code>detenido_ot_falta</code> en el catálogo de #A138.</li>
+</ul>
 <p><strong>Trigger de mantenimiento (ya configurado):</strong></p>
 <ul>
 <li><code>cleanupExpiredSessions</code> (diario, 1–2 AM) — limpia sesiones <code>SESSION_*</code> expiradas, lockouts de PIN vencidos, counters de rate-limit fuera de ventana (regen PIN, crear solicitud) y Script Properties JSON corruptas. Se apoya en <code>cleanupExpiredPropsWeekly</code>, que hace el trabajo real. Previene acumulación y mantiene las Script Properties bajo el límite de 500 KB.</li>
@@ -650,7 +659,7 @@ setScriptProperty('MAIL_TECH_SUPPORT_EMAIL', 'dsanchez@equitel.com.co');
 <li><a href="./README.md">README del repo</a> — arquitectura general y stack.</li>
 </ul>
 <hr>
-<p><em>Última actualización: 2026-11-28</em></p>
+<p><em>Última actualización: 2026-12-03</em></p>
 
   </div>
 </body>

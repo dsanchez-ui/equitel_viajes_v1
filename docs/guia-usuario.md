@@ -160,7 +160,7 @@ Para solicitudes **"Solo Hospedaje"**, el hospedaje es obligatorio (es lo único
 - **Centro de costos:** se filtra según la unidad de negocio. Selecciona el que cubre este viaje.
   - Si el viaje se reparte entre varios CC, hay una opción **"VARIOS"** al final del listado. Al seleccionarla, el portal te muestra un campo donde puedes escribir los CC separados por coma (ej: `12345 - Proyecto A, 67890 - Proyecto B`).
   - Si la unidad que eliges **no es la del primer pasajero**, el portal te avisa: el costo se carga a esa unidad y, además del aprobador de siempre, la solicitud la aprueba el **responsable de esa unidad**. Ver [9.8](#98-cargar-el-viaje-a-otra-unidad).
-- **Orden de trabajo (OT):** opcional. Si tu viaje está asociado a una OT específica, escríbela.
+- **Orden de trabajo (OT):** si el viaje **se le cobra a un cliente**, escribe aquí el número de la OT (formato `OT-CUBTA-110256`). Así el costo se carga a la orden de trabajo y no al presupuesto de tu unidad. Si el viaje no se le cobra a nadie, déjalo vacío: al enviar, el portal te lo va a preguntar (ver [2.8](#28-enviar-la-solicitud)).
 
 ### 2.7 Observaciones / motivo del viaje
 
@@ -173,6 +173,12 @@ Campo de texto libre. Explica **en qué consiste el viaje y por qué es necesari
 ### 2.8 Enviar la solicitud
 
 Revisa todo y haz click en el botón rojo **`Crear Solicitud`** al final del formulario. Si hay algún campo obligatorio vacío, el portal te lo señala y no te deja continuar.
+
+**Si no escribiste la orden de trabajo** (desde diciembre de 2026), antes de enviar sale una ventana: **«¿Este viaje se le cobra a un cliente?»**. Tienes tres caminos:
+
+- **Escribir el número de la OT** y tocar **«Agregar y enviar»**. La solicitud sale con la OT.
+- Marcar **«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»** y tocar **«Enviar sin OT»**. Esa confirmación **queda registrada con tu nombre** en la solicitud, y la ven quien la aprueba y el área de compras. Márcala solo si es verdad: si el viaje sí se le cobra a un cliente y no pones la OT, el costo se carga a tu unidad y la solicitud **podría tener retrasos**.
+- **«Volver al formulario»**, si todavía no tienes el número: pídeselo a quien coordina el servicio. Lo que llenaste no se pierde.
 
 Al enviar exitosamente, verás un mensaje de confirmación y un correo llegará a tu bandeja con el resumen de la solicitud. A partir de ese momento, empieza el flujo de aprobación.
 
@@ -672,4 +678,4 @@ Listados en el **orden real** en que los verás pasar:
 
 ---
 
-*Última actualización: 2026-11-28*
+*Última actualización: 2026-12-03*

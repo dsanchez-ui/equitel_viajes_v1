@@ -101,6 +101,12 @@ const PendingCard: React.FC<CardProps> = ({ it, onDecided }) => {
         {it.travelerUnit && (
           <p className="text-xs text-violet-800">🏷️ Se carga a un centro de costos de {it.unit}; el viajero es de {it.travelerUnit}.</p>
         )}
+        {/* #A139: se creó sin OT a conciencia; si es un servicio a un cliente, aquí se nota */}
+        {it.noWorkOrderDeclared && (
+          <p className="text-xs text-gray-700" data-no-ot-declared>
+            Sin OT: {it.noWorkOrderDeclaredBy || 'quien la creó'} confirmó que este viaje no se le cobra a ningún cliente.
+          </p>
+        )}
         {(it.ticketsCost > 0 || it.hotelCost > 0) && (
           <p className="text-xs text-gray-600">
             {it.ticketsCost > 0 && <>Tiquetes {pesos(it.ticketsCost)}</>}

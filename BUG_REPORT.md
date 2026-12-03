@@ -4597,3 +4597,79 @@ Nada registraba el tiempo de trabajo. El cupo de SerpApi agotado no escribe fila
 - el cierre mensual `METRICAS MES`, con las columnas del estándar, calculado el día 1 en la pasada de `procesarAprobacionesPolitica` y que no se borra;
 - el reporte en Métricas, para administradores: por mes, nivel, rol y tarea, horas liberadas, pesos con tarifas editables, errores evitados, procesos, y CSV y .xlsx; el detalle por persona, solo `MED_DETAIL_ALLOWED`;
 - el borrado del detalle a los 13 meses.
+
+---
+
+## **#A139 — Sin orden de trabajo, a conciencia: el formulario pregunta y quien no la pone lo confirma**
+**Fecha:** 2026-12-03 · **Pedido por:** Yurani y David (2-dic), por el caso SOL-000826 ·
+**Estado:** En `main`, pendiente de pegar `Code.gs` en Apps Script.
+
+**Síntoma:**
+- Oscar pidió un viaje Bogotá–Rionegro (3 al 6-dic, servicio en Arclad) que se le cobra al cliente, y no escribió la OT.
+- La solicitud quedó esperando la excepción por anticipación. Con OT no habría esperado (#A136).
+- Alejandro la aprobó a mano y escribió a toda la organización: *«las excepciones en las que el tiquete se le cobra al cliente las
+  apruebo de manera automática, siempre que se indique… el número de la OT»*. Le pidió a Yurani un correo masivo a GDM, Postventa e
+  Ingeniería.
+- Yurani: *«la regla ya está creada… pero se hacen los mks»*.
+- David: *«que si no va con OT ellos tengan que chequear una cajita… que quede constancia que se les pidió que la pusieran… no nos sale
+  rentable contratar a alguien que los persiga»*.
+
+**Causa raíz:**
+La OT era un campo opcional más del formulario. Dejarlo vacío no costaba nada en el momento, y no quedaba ningún rastro de si fue
+olvido o decisión.
+
+**Fix:**
+- **Formulario** (`components/WorkOrderPrompt.tsx`, `RequestForm.tsx`): con la OT vacía, al tocar *Crear Solicitud* sale **«¿Este viaje se
+  le cobra a un cliente?»**. Va al final, cuando todo lo demás ya pasó, para que no aparezca y luego otro error.
+  - **Escribir la OT** y *Agregar y enviar*. Se valida con la misma compuerta del campo (#A66).
+  - **Marcar «Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»** y *Enviar sin OT*. El botón no se
+    activa sin la casilla. Es una afirmación en primera persona sobre lo que importa (que se le cobre a un cliente), no un «no tengo OT»
+    que se marca por salir del paso.
+  - **Volver al formulario** no borra nada: se puede ir a conseguir el número. La ventana lo dice.
+  - El texto dice lo que pasa sin OT, con las palabras de David: el costo va al presupuesto de la unidad y *«podría tener retrasos»*.
+  - No pregunta en los cambios de viaje (traen la OT de la original). Sí le pregunta al área de compras cuando registra un viaje.
+  - Al cerrarse la ventana el envío sigue solo, en el render siguiente (`setFormData` no se ve dentro del mismo manejador).
+- **Servidor** (`_planNoWorkOrderDeclaration_`): la constancia la escribe el servidor, con el correo de la sesión, nunca lo que mande el
+  navegador. Columna `DECLARACION SIN OT` (`SI · correo · d/M/aaaa H:mm`). Si la columna no se puede crear, va en OBSERVACIONES con
+  `[SIN OT DECLARADO]` y se sigue leyendo.
+  - **El servidor también lo exige:** con la clave `noWorkOrderDeclared` presente y sin OT, rechaza la solicitud si no viene en `true`.
+  - Sin la clave (una pestaña con la app anterior) crea como antes, sin constancia.
+  - El formulario solo pregunta si el arranque trae `workOrderPrompt`: con un `Code.gs` anterior no pregunta, así no promete una
+    constancia que no se guarda.
+- **Dónde se ve la constancia:** a la app llega el nombre de quien confirmó, nunca su correo (como en #A128).
+  - en el detalle, junto a la OT: «Sin OT — … confirmó el … que no se le cobra a ningún cliente»;
+  - en el resumen de los correos (`_getFullSummary`), que es lo que lee el aprobador;
+  - en «Mis aprobaciones»;
+  - en el resumen de excepciones del CFO.
+
+  Si un viaje claramente de un cliente llega con esa confirmación, se nota en el momento de aprobar.
+- **Medición (#A138):** `detenido_ot_falta` cuenta las OT que se escribieron gracias a la pregunta (error evitado).
+- **Menú 12** crea también la columna.
+
+**Verificado:**
+- `tools/check-policy-approval.cjs` (sección 14), con la hoja sintética:
+  - con la app anterior se crea igual y sin constancia;
+  - sin OT y sin confirmar se rechaza, no se crea nada y lo explica; un `'true'` en texto tampoco sirve;
+  - confirmado, se crea con la constancia y el correo de la sesión, aunque el navegador mande otro;
+  - el detalle trae el nombre y nunca el correo;
+  - con OT no queda constancia, aunque venga la casilla;
+  - si la crea el área de compras, la constancia es a su nombre;
+  - el correo del aprobador dice «Sin OT» y quién lo confirmó, y con OT no lo dice;
+  - fuera de plazo y sin OT espera como siempre, y el resumen del CFO y «Mis aprobaciones» muestran la constancia;
+  - la constancia guardada en OBSERVACIONES se lee igual;
+  - la medición está en el catálogo;
+  - el formulario pregunta solo con `workOrderPrompt`, no en los cambios, no envía sin respuesta y manda la clave en los dos envíos;
+  - la ventana valida con la misma compuerta y no deja «Enviar sin OT» sin la casilla.
+- **Probado al revés:**
+  - si el servidor no exige la confirmación, fallan 2 comprobaciones;
+  - si el correo no la muestra, falla 1;
+  - si el servidor guarda el correo que manda el navegador, fallan 3.
+- `npm run verify` en verde.
+- **No se vio la ventana en un navegador:** en el Mac no hay Chrome y el entorno local necesita la exportación de la hoja. Usa las mismas
+  clases que las demás ventanas de la app.
+
+**Despliegue:** push a `main` y pegar `Code.gs` → Guardar → **versión nueva del web app**. No hay menú que correr: la columna se crea
+sola la primera vez (o con el menú 12).
+- **Frontend nuevo + `Code.gs` anterior:** el arranque no trae `workOrderPrompt`, así que el formulario no pregunta. Todo sigue como hoy.
+- **`Code.gs` nuevo + frontend anterior:** la app anterior no manda la clave. El servidor crea como antes, sin constancia, hasta que cada
+  quien recarga (sale el aviso de versión nueva, #A124).

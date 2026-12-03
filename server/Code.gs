@@ -772,12 +772,20 @@ function dispatch(action, payload) {
         // que alguien podía crearla ya APROBADA llamando a la API. Las solicitudes
         // de cambio no pasan por aquí (requestModification fija su estado).
         cleanData.status = 'PENDIENTE_OPCIONES';
+        // #A139: sin OT, quien crea tiene que confirmar que el viaje no se le cobra a
+        // ningún cliente. Va primero: si falta, no se calcula nada más.
+        var _noOt = _planNoWorkOrderDeclaration_(cleanData, currentUserEmail);
+        // Quién y cuándo los pone el servidor: lo que mande el navegador no sigue a ninguna parte.
+        delete cleanData.noWorkOrderDeclared;
+        delete cleanData.noWorkOrderDeclaredBy;
+        delete cleanData.noWorkOrderDeclaredAt;
         // #A100: fuera de la política de anticipación → espera la aprobación del
         // CFO. El servidor recalcula la anticipación (no confía en el navegador).
         var _policy = _planPolicyHold_(cleanData, currentUserEmail);
         if (_policy.violates !== null) cleanData.policyViolation = _policy.violates;
         if (_policy.hold) cleanData.status = POLICY_HOLD_STATUS;
         delete cleanData.policyJustification;
+        _policy.noWorkOrder = _noOt;
         result = createNewRequest(cleanData, payload.emailHtml, _policy);
         break;
       }
@@ -3586,6 +3594,8 @@ function _myApprovalItem_(row, req, steps, mine, pendingKind, myVote, names, isP
     company: String(req.company || ''),
     unit: String(req.businessUnit || ''),
     travelerUnit: req.otherUnitCharge ? String(req.travelerUnit || '') : '', // #A133: solo si es otra
+    noWorkOrderDeclared: !!req.noWorkOrderDeclared, // #A139: se creó sin OT a conciencia
+    noWorkOrderDeclaredBy: String(req.noWorkOrderDeclaredBy || ''),
     costCenter: [req.costCenter, req.costCenterName].map(function(x) { return String(x || '').trim(); }).filter(Boolean).join(' · '),
     hotelOnly: req.requestMode === 'HOTEL_ONLY',
     requiresHotel: !!req.requiresHotel,
@@ -4821,6 +4831,8 @@ function _ensureA82A83Columns_() {
     { header: REPLACED_BY_HEADER, col: _ensureRequestColumn_(REPLACED_BY_HEADER, REPLACED_BY_NOTE) },
     // #A128: soporte del costo confirmado.
     { header: COST_EVIDENCE_HEADER, col: _ensureRequestColumn_(COST_EVIDENCE_HEADER, COST_EVIDENCE_NOTE) },
+    // #A139: la constancia de que se creó sin OT a conciencia.
+    { header: NO_WORK_ORDER_HEADER, col: _ensureRequestColumn_(NO_WORK_ORDER_HEADER, NO_WORK_ORDER_NOTE) },
     { header: INVOICE_ALERT_DISMISSED_HEADER, col: _ensureRequestColumn_(INVOICE_ALERT_DISMISSED_HEADER,
       'Aviso de facturas incompletas omitido por el área de compras (#A83): quién, cuándo y cuánto faltaba. Borrar el texto vuelve a mostrar el aviso.') }
   ];
@@ -5626,6 +5638,7 @@ const HtmlTemplates = {
                 <tr><td style="color: #6b7280;">Unidad de Negocio:</td><td style="font-weight: 600; color: #111827;">${escapeHtml_(data.businessUnit)}</td></tr>
                 <tr><td style="color: #6b7280;">Centro de Costos:</td><td style="font-weight: 600; color: #111827;">${ccDisplay}</td></tr>
                 ${data.workOrder ? `<tr><td style="color: #6b7280;">Orden de Trabajo:</td><td style="font-weight: 600; color: #111827;">${escapeHtml_(data.workOrder)}</td></tr>` : ''}
+                ${!data.workOrder && data.noWorkOrderDeclared ? `<tr><td style="color: #6b7280;">Orden de Trabajo:</td><td style="color: #111827;"><strong>Sin OT.</strong> ${escapeHtml_(data.noWorkOrderDeclaredBy || 'Quien la creó')} confirmó${data.noWorkOrderDeclaredAt ? ' el ' + escapeHtml_(data.noWorkOrderDeclaredAt) : ''} que este viaje no se le cobra a ningún cliente.</td></tr>` : ''}
                 <tr><td style="color: #6b7280;">Solicitante:</td><td><a href="mailto:${escapeHtml_(data.requesterEmail)}" style="color: #0056b3;">${escapeHtml_(data.requesterEmail)}</a></td></tr>
                 <tr><td style="color: #6b7280;">Aprobador:</td><td style="font-weight: 600; color: #111827;">${approverDisplay}</td></tr>
                 <tr><td style="color: #6b7280;">Hospedaje:</td><td style="font-weight: 600; color: #0056b3;">${data.requiresHotel ? `Sí (${data.nights} Noches)` : 'No'}</td></tr>
@@ -6712,6 +6725,9 @@ function getFormBootstrap(currentUserEmail) {
   // #A133: qué unidades reciben viajes de otras unidades y quién los aprueba. Que la clave venga le dice al
   // formulario que este servidor ya hace la regla; si falla, no viene y el formulario sigue como antes.
   try { out.otherUnitCharges = _ouPublicInfo_(); } catch (e) { console.warn('getFormBootstrap (#A133): ' + e); }
+  // #A139: que la clave venga le dice al formulario que este servidor guarda la constancia de «sin OT»:
+  // solo entonces pregunta por la OT al enviar (y la ventana puede decir que queda registrado).
+  out.workOrderPrompt = true;
   return out;
 }
 
@@ -7015,6 +7031,62 @@ function _validateAndNormalizeWorkOrder_(data) {
   data.workOrder = normalized;
 }
 
+// =====================================================================
+// #A139 — SIN OT, A CONCIENCIA (David y Yurani, 3-dic; caso SOL-000826)
+// =====================================================================
+// Oscar pidió un viaje que se le cobra a un cliente y no escribió la OT: quedó
+// esperando a Alejandro, que lo aprobó a mano y pidió que todos la pongan. El
+// formulario ya no deja enviar sin OT por descuido: pregunta, y quien no la pone
+// tiene que confirmar que el viaje NO se le cobra a ningún cliente. Esa
+// confirmación queda en la solicitud, con quién y cuándo, y la ven quien aprueba
+// (correo, «Mis aprobaciones») y el CFO (resumen de excepciones). David: «que
+// quede constancia de que se les pidió que la pusieran… no nos sale rentable
+// contratar a alguien que los persiga».
+// Patrón de siempre: la clave `noWorkOrderDeclared` presente activa la regla, así
+// una pestaña con la app anterior crea igual (sin la constancia).
+var NO_WORK_ORDER_HEADER = 'DECLARACION SIN OT';
+var NO_WORK_ORDER_NOTE = 'Quien creó la solicitud confirmó que el viaje no se le cobra a ningún cliente y que no tiene orden de trabajo (#A139): SI · correo · fecha. Vacía = trae OT, o se creó antes de que el formulario lo preguntara.';
+var NO_WORK_ORDER_OBS_MARK = '[SIN OT DECLARADO]';
+
+/**
+ * Decide si la solicitud nueva lleva la constancia de «sin OT». La escribe el
+ * servidor con el correo de la sesión, nunca lo que diga el navegador.
+ * - Sin la clave (app anterior) o en un cambio: no aplica (null).
+ * - Con OT escrita: no hay nada que declarar (null); su formato lo valida #A66.
+ * - Sin OT: la clave tiene que venir en `true`; si no, se rechaza la solicitud.
+ * @return {?{email: string, at: Date}}
+ */
+function _planNoWorkOrderDeclaration_(data, currentUserEmail) {
+  if (!data || data.noWorkOrderDeclared === undefined || data.noWorkOrderDeclared === null) return null;
+  if (String(data.requestType || 'ORIGINAL') === 'MODIFICACION') return null;
+  if (String(data.workOrder == null ? '' : data.workOrder).trim()) return null;
+  if (data.noWorkOrderDeclared !== true) {
+    throw new Error('Escriba el número de la orden de trabajo (OT) o confirme que el viaje no se le cobra a ningún cliente.');
+  }
+  return { email: String(currentUserEmail || '').toLowerCase().trim(), at: new Date() };
+}
+
+/** 'SI · correo · d/M/aaaa H:mm' (24 h, #A112). */
+function _noWorkOrderCellValue_(decl) {
+  return 'SI · ' + decl.email + ' · ' + Utilities.formatDate(decl.at, 'America/Bogota', 'd/M/yyyy H:mm');
+}
+
+/**
+ * Lee la constancia de la columna o, si no se pudo crear la columna, de la nota de
+ * OBSERVACIONES. null = no se declaró.
+ * @return {?{email: string, at: string}}
+ */
+function _parseNoWorkOrder_(cellRaw, obsRaw) {
+  var s = String(cellRaw == null ? '' : cellRaw).trim();
+  if (!/^SI\b/i.test(s)) {
+    var m = new RegExp(NO_WORK_ORDER_OBS_MARK.replace(/[\[\]]/g, '\\$&') + '\\s*(SI\\b[^\\n]*)', 'i').exec(String(obsRaw || ''));
+    if (!m) return null;
+    s = m[1].trim();
+  }
+  var parts = s.split('·').map(function(x) { return x.trim(); });
+  return { email: (parts[1] || '').toLowerCase(), at: parts[2] || '' };
+}
+
 function validateRequestInput_(data) {
   var errors = [];
   if (!data.requesterEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.requesterEmail)) errors.push('Correo del solicitante inválido.');
@@ -7108,6 +7180,18 @@ function createNewRequest(data, emailHtml, policy) {
       console.warn('createNewRequest: no se pudo crear la columna "' + POLICY_JUSTIFICATION_HEADER + '": ' + colErr);
     }
     _policyJustInObs = H(POLICY_JUSTIFICATION_HEADER) < 0;
+  }
+  // #A139: la constancia de que se creó sin OT a conciencia (columna al final; se
+  // crea la primera vez). Si no se puede crear, va en OBSERVACIONES: nunca se pierde.
+  const _noOtValue = policy && policy.noWorkOrder ? _noWorkOrderCellValue_(policy.noWorkOrder) : '';
+  let _noOtInObs = false;
+  if (_noOtValue && H(NO_WORK_ORDER_HEADER) < 0) {
+    try {
+      _ensureRequestColumn_(NO_WORK_ORDER_HEADER, NO_WORK_ORDER_NOTE);
+    } catch (colErr) {
+      console.warn('createNewRequest: no se pudo crear la columna "' + NO_WORK_ORDER_HEADER + '": ' + colErr);
+    }
+    _noOtInObs = H(NO_WORK_ORDER_HEADER) < 0;
   }
   // #A100: llave que enlaza los tramos de un viaje multidestino (todos, esperen o no).
   const _policyGroupKeyVal = policy && policy.groupKey ? policy.groupKey : '';
@@ -7231,11 +7315,13 @@ function createNewRequest(data, emailHtml, policy) {
   // #A133: la marca de un centro de costos de otra unidad (las notas del sistema van entre corchetes).
   const _obsParts = [data.comments || ''];
   if (_policyJustInObs) _obsParts.push('[JUSTIFICACIÓN ANTICIPACIÓN]: ' + _policyJustification);
+  if (_noOtInObs) _obsParts.push(NO_WORK_ORDER_OBS_MARK + ' ' + _noOtValue);
   if (_ouPlanRes.declared) _obsParts.push(_ouDeclaredNote_(_ouPlanRes, data.passengers && data.passengers[0] ? String(data.passengers[0].name || '').trim() : ''));
   if (_ouPlanRes.cross) _obsParts.push(_ouNote_(_ouPlanRes, data.costCenter, costCenterName));
   set("OBSERVACIONES", safeSheetValue_(_obsParts.filter(function(x) { return x; }).join('\n')));
   if (_policyJustification && !_policyJustInObs) set(POLICY_JUSTIFICATION_HEADER, safeSheetValue_(_policyJustification));
   if (_policyGroupKeyVal) set(POLICY_GROUP_HEADER, _policyGroupKeyVal);
+  if (_noOtValue && !_noOtInObs) set(NO_WORK_ORDER_HEADER, _noOtValue);
 
   set("QUIÉN APRUEBA? (AUTOMÁTICO)", approverName);
   set("CORREO DE QUIEN APRUEBA (AUTOMÁTICO)", approverEmail);
@@ -9843,6 +9929,12 @@ function mapRowToRequest(row, lite) {
   // #A129: el cambio se pidió después del plazo (lateChange) y por eso vota también el CFO (lateChangeNeedsCfo).
   result.lateChange = !!(result.tripChange && result.tripChange.fueraDePlazo);
   result.lateChangeNeedsCfo = lateChangeNeedsCfoRow;
+  // #A139: se creó sin OT y quien la creó confirmó que no se le cobra a ningún cliente.
+  // A la app llega el nombre de quien lo confirmó, nunca su correo (como en #A128).
+  const _noOtDecl = _parseNoWorkOrder_(get(NO_WORK_ORDER_HEADER), get('OBSERVACIONES'));
+  result.noWorkOrderDeclared = !!_noOtDecl;
+  result.noWorkOrderDeclaredAt = _noOtDecl ? _noOtDecl.at : '';
+  result.noWorkOrderDeclaredBy = _noOtDecl && _noOtDecl.email ? (_approvalNamesMap_()[_noOtDecl.email] || '') : '';
   // #A100: solicitud fuera de plazo que esperó (o espera) la aprobación del CFO.
   result.policyJustification = String(get(POLICY_JUSTIFICATION_HEADER) || '');
   result.policyDecision = String(get(POLICY_DECISION_HEADER) || '');
@@ -20803,6 +20895,9 @@ function _policyItemHtml_(it) {
     '<div style="font-size:13px; color:#374151; margin-top:4px;"><strong>Viaja:</strong> ' + escapeHtml_(it.travelers.join(', ') || '—') + '</div>' +
     '<div style="font-size:13px; color:#374151; margin-top:4px;"><strong>La pidió:</strong> ' + who + ' el ' + escapeHtml_(_policyFmtDay_(it.createdKey)) + lead + '</div>' +
     (it.unit ? '<div style="font-size:12px; color:#6b7280; margin-top:4px;">Unidad: ' + escapeHtml_(it.unit) + '</div>' : '') +
+    // #A139: sin OT a conciencia. Si es un servicio a un cliente, aquí se nota.
+    (it.req && it.req.noWorkOrderDeclared ? '<div style="font-size:12px; color:#374151; margin-top:4px;"><strong>Sin OT:</strong> ' +
+      escapeHtml_(it.req.noWorkOrderDeclaredBy || 'quien la creó') + ' confirmó que este viaje no se le cobra a ningún cliente.</div>' : '') +
     '<div style="font-size:13px; color:#374151; margin-top:6px; background:#fffbeb; border-left:3px solid #f59e0b; padding:6px 8px;"><strong>Por qué no se pidió antes:</strong> ' +
       (it.justification ? '<em>"' + escapeHtml_(it.justification) + '"</em>' : '<em style="color:#6b7280;">No la escribió (la pidió con la versión anterior del formulario).</em>') + '</div>' +
     (it.reason ? '<div style="font-size:12px; color:#6b7280; margin-top:4px;"><strong>Motivo del viaje:</strong> ' + escapeHtml_(it.reason.substring(0, 300)) + '</div>' : '');
@@ -24116,6 +24211,8 @@ var MED_TASKS = [
   { id: 'detenido_ciudad', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Ciudad que no está en la lista' },
   { id: 'detenido_fechas', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Fechas del viaje que no cuadran' },
   { id: 'detenido_ot', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Orden de trabajo mal escrita' },
+  // #A139: la OT que faltaba y se escribió cuando el formulario preguntó antes de enviar.
+  { id: 'detenido_ot_falta', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Orden de trabajo que faltaba y se agregó al preguntar' },
   { id: 'detenido_nacimiento', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Falta o está mal la fecha de nacimiento' },
   { id: 'detenido_celular', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Celular mal escrito' },
   { id: 'detenido_pasaporte', rol: 'AUTO', otro: 'SOLICITANTE', tipo: 'detenido', donde: 'app', name: 'Falta el pasaporte en un viaje internacional' },

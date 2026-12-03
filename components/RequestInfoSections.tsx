@@ -190,6 +190,18 @@ export const RequestTripCorporateInfo: React.FC<{ request: TravelRequest }> = ({
                                                     <span className="font-medium text-right">{request.workOrder}</span>
                                                 </div>
                                             )}
+                                            {/* #A139: se creó sin OT a conciencia: quién lo confirmó y cuándo */}
+                                            {!request.workOrder && request.noWorkOrderDeclared && (
+                                                <div className="pt-1" data-no-ot-declared>
+                                                    <div className="flex justify-between">
+                                                        <span className="text-gray-500 text-xs">Orden de Trabajo</span>
+                                                        <span className="font-medium text-right">Sin OT</span>
+                                                    </div>
+                                                    <p className="text-[11px] text-gray-500 text-right mt-0.5">
+                                                        {request.noWorkOrderDeclaredBy || 'Quien la creó'} confirmó{request.noWorkOrderDeclaredAt ? ` el ${request.noWorkOrderDeclaredAt}` : ''} que no se le cobra a ningún cliente.
+                                                    </p>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>

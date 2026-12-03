@@ -452,6 +452,9 @@ corta (sin el dominio) muestra <em>“No se pudo abrir el archivo”</em> (#A53,
 <p><code>SOPORTE COSTO (JSON)</code> (#A128): cada confirmación de costos, con cuándo, quién, cuánto y los soportes que adjuntó el área de compras (los archivos <code>SoporteCosto_…</code> de la carpeta de la solicitud). La escribe el sistema: <strong>no editar</strong>. Si se confirmó más de una vez, la última es la que ven el aprobador y el viajero.</p>
 </li>
 <li>
+<p><code>DECLARACION SIN OT</code> (#A139): la solicitud se creó sin orden de trabajo y quien la creó confirmó que el viaje no se le cobra a ningún cliente (<code>SI · correo · fecha</code>). Vacía = trae OT, o se creó antes de que el formulario lo preguntara. La escribe el sistema: <strong>no editar</strong>.</p>
+</li>
+<li>
 <p><code>CIUDAD REGRESO</code> (#A134): la ciudad a la que llega el vuelo de regreso cuando no es el origen (se pide con «Cambiar mi viaje» → <em>Regreso a otra ciudad</em>). Vacía = regresa al origen. La escribe el sistema: <strong>no editar</strong>.</p>
 </li>
 <li>
@@ -466,7 +469,7 @@ corta (sin el dominio) muestra <em>“No se pudo abrir el archivo”</em> (#A53,
 </ul>
 <p>Todas las crea el menú <em>12. Columnas de compra y resumen de facturas</em> (o el sistema, la primera vez que las necesita). Las tres de #A133 las crea el sistema con la primera solicitud que las necesita.</p>
 <h3>12. Columnas de compra y resumen de facturas</h3>
-<p>Crea al final de la hoja las columnas <code>AEROLINEA</code>, <code>CANAL DE COMPRA</code>, <code>AEROLINEA REGRESO</code>, <code>HOTEL RESERVADO</code>, <code>CANAL DE COMPRA HOTEL</code>, <code>TARIFA RECOMENDADA</code>, <code>TARIFA NOMBRE</code>, <code>TARIFA JUSTIFICACION</code>, <code>MALETA DE BODEGA</code>, <code>VALOR COMPRA TIQUETES</code>, <code>VALOR COMPRA HOTEL</code>, <code>JUSTIFICACION ANTICIPACION</code>, <code>APROBACION CFO ANTICIPACION</code>, <code>REQUIERE APROB TARIFA</code>, <code>GRUPO MULTIDESTINO</code>, <code>CAMBIO PEDIDO (JSON)</code>, <code>PENALIDAD CAMBIO</code>, <code>REEMPLAZADA POR</code>, <code>SOPORTE COSTO (JSON)</code> y <code>AVISO FACTURAS OMITIDO</code> si aún no existen, y muestra cuántas solicitudes <code>RESERVADO</code> hay en cada lista:</p>
+<p>Crea al final de la hoja las columnas <code>AEROLINEA</code>, <code>CANAL DE COMPRA</code>, <code>AEROLINEA REGRESO</code>, <code>HOTEL RESERVADO</code>, <code>CANAL DE COMPRA HOTEL</code>, <code>TARIFA RECOMENDADA</code>, <code>TARIFA NOMBRE</code>, <code>TARIFA JUSTIFICACION</code>, <code>MALETA DE BODEGA</code>, <code>VALOR COMPRA TIQUETES</code>, <code>VALOR COMPRA HOTEL</code>, <code>JUSTIFICACION ANTICIPACION</code>, <code>APROBACION CFO ANTICIPACION</code>, <code>REQUIERE APROB TARIFA</code>, <code>GRUPO MULTIDESTINO</code>, <code>CAMBIO PEDIDO (JSON)</code>, <code>PENALIDAD CAMBIO</code>, <code>REEMPLAZADA POR</code>, <code>SOPORTE COSTO (JSON)</code>, <code>DECLARACION SIN OT</code> y <code>AVISO FACTURAS OMITIDO</code> si aún no existen, y muestra cuántas solicitudes <code>RESERVADO</code> hay en cada lista:</p>
 <ul>
 <li><strong>listas para cerrar:</strong> viaje terminado, facturas que suman lo cotizado o más (diferencias menores a $1.000 son redondeo) y un PDF subido por cada factura escrita</li>
 <li><strong>facturas por revisar:</strong> les faltan facturas o PDF, a partir del día 7 después del viaje</li>
@@ -631,7 +634,7 @@ El portal lo impide: si la solicitud tiene una “hija” (modificación) activa
 <li><a href="./guia-reorganizar-base.md">Guía de reorganización de columnas</a> — workflow de 6 pasos para reordenar “Nueva Base Solicitudes” sin romper el portal.</li>
 </ul>
 <hr>
-<p><em>Última actualización: 2026-11-20</em></p>
+<p><em>Última actualización: 2026-12-03</em></p>
 
   </div>
 </body>

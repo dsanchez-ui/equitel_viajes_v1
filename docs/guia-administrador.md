@@ -160,6 +160,16 @@ Dos efectos que hay que recordar:
 
 **Dónde queda el control, entonces:** en el informe mensual (la tarifa superior y el pedido fuera de plazo siguen contando), en el dashboard de costos (el viaje aparece en «Cargado a OT» **con el número de la OT**) y en el aprobador de área, que sigue votando siempre. **Lo que se perdió:** en un cambio después del plazo, el voto del CFO era la protección cuando el aprobador de área es la misma persona que pide (caso Mateo, #A129). Con OT ya no hay segundo par de ojos. Si eso llega a importar, la vuelta corta es volver a pedir el voto solo cuando quien pide es su propio aprobador.
 
+#### Y quien no pone la OT, lo confirma (#A139, 3-dic)
+
+Caso SOL-000826: Oscar pidió un viaje que se le cobra a un cliente y no escribió la OT; quedó esperando a Alejandro, que lo aprobó a mano y le pidió a Yurani avisarle a toda la organización. Desde entonces el formulario **no deja enviar sin OT por descuido**: si el campo está vacío, al enviar pregunta *«¿Este viaje se le cobra a un cliente?»* (`components/WorkOrderPrompt.tsx`). O se escribe la OT ahí (misma compuerta de #A66), o quien crea marca *«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»*.
+
+- **La constancia la escribe el servidor** (`_planNoWorkOrderDeclaration_`), con el correo de la sesión, en `DECLARACION SIN OT` (`SI · correo · fecha`); si la columna no se puede crear, va en OBSERVACIONES con `[SIN OT DECLARADO]`. La app recibe el nombre, nunca el correo.
+- **La ven:** el detalle de la solicitud, el resumen de los correos (`_getFullSummary`, lo que lee el aprobador), «Mis aprobaciones» y el resumen de excepciones del CFO.
+- **El servidor también lo exige:** con la clave `noWorkOrderDeclared` presente y sin OT, rechaza la solicitud si no viene en `true`. Sin la clave (una pestaña con la app anterior), crea como antes y sin constancia. El formulario solo pregunta si el arranque trae `workOrderPrompt`.
+- No pregunta en las solicitudes de cambio (traen la OT de la original).
+- Mide cuántas OT se recuperaron al preguntar: `detenido_ot_falta` en el catálogo de #A138.
+
 **Trigger de mantenimiento (ya configurado):**
 - `cleanupExpiredSessions` (diario, 1–2 AM) — limpia sesiones `SESSION_*` expiradas, lockouts de PIN vencidos, counters de rate-limit fuera de ventana (regen PIN, crear solicitud) y Script Properties JSON corruptas. Se apoya en `cleanupExpiredPropsWeekly`, que hace el trabajo real. Previene acumulación y mantiene las Script Properties bajo el límite de 500 KB.
 
@@ -337,4 +347,4 @@ Recuperación: si algo sale MUY mal, abres la copia respaldada, la descargas com
 
 ---
 
-*Última actualización: 2026-11-28*
+*Última actualización: 2026-12-03*

@@ -717,6 +717,74 @@ function main() {
   const FF = fs.readFileSync(path.join(ROOT, 'components', 'FareFields.tsx'), 'utf8');
   ok('el aviso de la tarifa solo sale si el servidor manda a quién aprueba', /option > rec\.option && cfoApproverName &&/.test(FF));
 
+  // 14. #A139 — Sin OT, a conciencia (caso SOL-000826): o se escribe la OT, o se confirma que no se le cobra a un cliente
+  const NO_OT = 'DECLARACION SIN OT';
+  const inWindow = (over) => base(Object.assign({ departureDate: day(12), returnDate: day(13), policyViolation: false }, over || {}));
+  let filas0 = req.length;
+  r = create(inWindow());
+  ok('app anterior (sin la clave): crea igual y sin constancia', r.success && req.length === filas0 + 1 && !String(cell(r.data, NO_OT) || ''));
+  filas0 = req.length;
+  r = create(inWindow({ noWorkOrderDeclared: false }));
+  ok('sin OT y sin confirmar: se rechaza, no se crea nada y lo explica',
+    !r.success && /orden de trabajo \(OT\) o confirme que el viaje no se le cobra a ningún cliente/.test(r.error) && req.length === filas0);
+  r = create(inWindow({ noWorkOrderDeclared: 'true' }));
+  ok('la confirmación tiene que ser un sí de verdad (no un texto)', !r.success && req.length === filas0);
+  r = create(inWindow({ noWorkOrderDeclared: true, noWorkOrderDeclaredBy: 'otra.persona@p.co' }));
+  const DECL = r.data;
+  ok('sin OT y confirmado: se crea con la constancia, con el correo de la sesión (no el que mande el navegador)',
+    r.success && /^SI · ana@p\.co · \d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2}$/.test(String(cell(DECL, NO_OT))));
+  reset();
+  const mDecl = ctx.mapRowToRequest(rowOf(DECL));
+  eq('detalle: la constancia llega con el nombre, nunca con el correo',
+    [mDecl.noWorkOrderDeclared, mDecl.noWorkOrderDeclaredBy, !!mDecl.noWorkOrderDeclaredAt, JSON.stringify(mDecl).includes('otra.persona')],
+    [true, 'PEREZ ANA', true, false]);
+  const TPL = vm.runInContext('HtmlTemplates', ctx); // const en Code.gs: no queda en el contexto
+  const sumDecl = TPL._getFullSummary(mDecl);
+  ok('correo (resumen que lee quien aprueba): «Sin OT» y quién confirmó que no se le cobra a ningún cliente',
+    /Sin OT\.<\/strong> PEREZ ANA confirmó el \d/.test(sumDecl) && /no se le cobra a ningún cliente/.test(sumDecl));
+  r = create(inWindow({ workOrder: OT, noWorkOrderDeclared: false }));
+  ok('con OT: no hay nada que declarar (la clave en falso no estorba)', r.success && !String(cell(r.data, NO_OT) || '') && cell(r.data, '# ORDEN TRABAJO') === OT);
+  r = create(inWindow({ workOrder: OT, noWorkOrderDeclared: true }));
+  ok('con OT y la casilla marcada: manda la OT, no queda constancia', r.success && !String(cell(r.data, NO_OT) || ''));
+  reset();
+  ok('con OT: el correo muestra la OT y no dice «Sin OT»', !/Sin OT/.test(TPL._getFullSummary(ctx.mapRowToRequest(rowOf(r.data)))));
+  r = create(inWindow({ requesterEmail: 'admin@p.co', noWorkOrderDeclared: true }), 'admin@p.co');
+  ok('si la crea el área de compras, la constancia es a su nombre', r.success && /^SI · admin@p\.co · /.test(String(cell(r.data, NO_OT))));
+
+  // Fuera de plazo y sin OT: Alejandro lo ve en su resumen y en «Mis aprobaciones»
+  r = create(base({ noWorkOrderDeclared: true, policyJustification: 'Visita interna de auditoría.' }));
+  const HELD_DECL = r.data;
+  eq('fuera de plazo y sin OT confirmado: espera como siempre', cell(HELD_DECL, 'STATUS'), 'PENDIENTE_APROBACION_POLITICA');
+  log.mails.length = 0;
+  reset();
+  ctx._policySendDigest_(true);
+  const dgDecl = (mailsTo(CFO)[0] || {}).html || '';
+  ok('resumen del CFO: la fila dice «Sin OT» y quién confirmó', new RegExp(HELD_DECL).test(dgDecl) && /<strong>Sin OT:<\/strong> PEREZ ANA confirmó que este viaje no se le cobra a ningún cliente/.test(dgDecl));
+  reset();
+  const myAp = ctx.getMyApprovals(CFO);
+  const allItems = [].concat(...Object.values(myAp || {}).filter(Array.isArray));
+  const itDecl = allItems.find((x) => x && (x.id === HELD_DECL || x.requestId === HELD_DECL));
+  ok('«Mis aprobaciones»: el CFO ve que se confirmó sin OT, con el nombre', !!itDecl && itDecl.noWorkOrderDeclared === true && itDecl.noWorkOrderDeclaredBy === 'PEREZ ANA');
+
+  // Si la columna no se pudo crear, la constancia va en OBSERVACIONES y se sigue leyendo
+  eq('constancia guardada en observaciones: se lee igual',
+    ctx._parseNoWorkOrder_('', 'Visita técnica\n[SIN OT DECLARADO] SI · luis@p.co · 3/12/2026 9:15'), { email: 'luis@p.co', at: '3/12/2026 9:15' });
+  eq('sin constancia: null', ctx._parseNoWorkOrder_('', 'Visita técnica'), null);
+  ok('medición (#A138): la OT recuperada al preguntar es un error evitado del catálogo',
+    !!ctx.MED_TASKS_BY_ID.detenido_ot_falta && ctx.MED_TASKS_BY_ID.detenido_ot_falta.tipo === 'detenido');
+
+  // El formulario: pregunta solo con un servidor que guarda la constancia, nunca en un cambio, y la clave viaja siempre
+  const FORM2 = fs.readFileSync(path.join(ROOT, 'components', 'RequestForm.tsx'), 'utf8');
+  const PROMPT = fs.readFileSync(path.join(ROOT, 'components', 'WorkOrderPrompt.tsx'), 'utf8');
+  ok('formulario: pregunta solo si el servidor anuncia workOrderPrompt', /setWorkOrderPromptOn\(data\.workOrderPrompt === true\)/.test(FORM2));
+  ok('formulario: no pregunta en los cambios de viaje', /const otNoWorkOrderKey = workOrderPromptOn && !isModification;/.test(FORM2));
+  ok('formulario: sin OT y sin confirmar, abre la pregunta y no envía',
+    /if \(otNoWorkOrderKey && !normalizedWorkOrder && !noOtDeclared\) \{\s*setOtPromptOpen\(true\);\s*return;/.test(FORM2));
+  eq('formulario: la clave viaja en el envío de un tramo y en el multidestino', (FORM2.match(/noWorkOrderDeclared: noWorkOrderDeclaredPayload/g) || []).length, 2);
+  ok('la pregunta valida la OT con la misma compuerta del campo (#A66)', /validateWorkOrder\(value\)/.test(PROMPT));
+  ok('la pregunta: «Enviar sin OT» no se activa sin marcar la confirmación', /disabled=\{!confirmed\}/.test(PROMPT) && /no se le cobra a ningún cliente/.test(PROMPT));
+  ok('servidor: el arranque del formulario anuncia la pregunta', /out\.workOrderPrompt = true;/.test(SRC));
+
   if (failures.length) {
     console.error('✗ Aprobación del CFO por la política (#A100): ' + failures.length + ' falla(s):');
     failures.forEach((f) => console.error('  - ' + f));
@@ -724,7 +792,8 @@ function main() {
   }
   console.log('Aprobación del CFO por la política (#A100): anticipación en el servidor, espera oculta al área de compras, resumen con enlaces firmados, aprobar/rechazar/vencer, métricas desde la aprobación, resumen solo en horario laboral, multidestino con una sola decisión, lista de solo lectura del área de compras, tarifa superior con voto del CFO, interruptor y aviso con constancia. ' +
     'Órdenes de trabajo (#A136): con OT válida no espera pero queda marcada y con su justificación, la OT mal escrita no exime, las que ya esperaban se sueltan sin inventar un aprobador y el formulario dice «puede necesitar». ' +
-    '#A137: con OT no se le pide nada al CFO (presupuesto, tarifa superior ni cambio después del plazo), las marcas se siguen escribiendo, la app no nombra a nadie y las que esperaban solo su voto se destraban solas sin saltarle el turno a nadie. OK');
+    '#A137: con OT no se le pide nada al CFO (presupuesto, tarifa superior ni cambio después del plazo), las marcas se siguen escribiendo, la app no nombra a nadie y las que esperaban solo su voto se destraban solas sin saltarle el turno a nadie. ' +
+    '#A139: sin OT, se escribe o se confirma que no se le cobra a un cliente; la constancia la pone el servidor con la sesión y la ven el aprobador y el CFO. OK');
 }
 
 main();

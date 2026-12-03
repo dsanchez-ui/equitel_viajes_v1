@@ -396,6 +396,8 @@ class GasService {
     policyApproval?: PolicyApprovalInfo;
     /** #A133: solo con un servidor que hace la regla de los centros de costos de otra unidad. */
     otherUnitCharges?: OtherUnitChargesInfo;
+    /** #A139: solo con un servidor que guarda la constancia de «sin OT»; entonces el formulario pregunta por la OT al enviar. */
+    workOrderPrompt?: boolean;
   }> {
     return this._bootstrapFetch('getFormBootstrap', 'los datos del formulario', null, false);
   }

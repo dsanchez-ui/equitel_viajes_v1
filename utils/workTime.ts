@@ -203,6 +203,6 @@ export function useWorkTask(task: string | null, requestId?: string): void {
 }
 
 /** Un dato que el formulario no dejó pasar (error evitado). Solo cuenta; nunca guarda el dato. */
-export function noteStopped(kind: 'ciudad' | 'fechas' | 'ot' | 'nacimiento' | 'celular' | 'pasaporte' | 'otra_unidad' | 'costo', requestId?: string): void {
+export function noteStopped(kind: 'ciudad' | 'fechas' | 'ot' | 'ot_falta' | 'nacimiento' | 'celular' | 'pasaporte' | 'otra_unidad' | 'costo', requestId?: string): void {
   workTracker.count('detenido_' + kind, requestId);
 }

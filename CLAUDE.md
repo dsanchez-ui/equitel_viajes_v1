@@ -523,6 +523,14 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     con `reevaluarAprobacionPendiente` (la misma cuenta del motor): si falta cualquier otro voto, no hace nada. **Lo que se perdió:**
     en un cambio tarde el voto del CFO también era la protección cuando el aprobador de área es quien pide (caso Mateo); con OT no hay
     segundo par de ojos (David lo sabe y decidió seguir, 28-nov).
+  - **Sin OT, a conciencia** (#A139; Yurani y David, 2-dic, caso SOL-000826: Oscar no puso la OT de un viaje que paga el cliente y
+    Alejandro lo tuvo que aprobar a mano; él mismo escribió a toda la organización que con la OT las aprueba solo). Con la OT vacía,
+    al enviar sale *«¿Este viaje se le cobra a un cliente?»* (`WorkOrderPrompt.tsx`): se escribe la OT, o quien crea marca *«Confirmo
+    que este viaje no se le cobra a ningún cliente…»*. La constancia la escribe **el servidor con el correo de la sesión** en
+    `DECLARACION SIN OT` y la ven el detalle, el correo del aprobador (`_getFullSummary`), «Mis aprobaciones» y el resumen del CFO; a
+    la app llega el nombre, nunca el correo. Con la clave `noWorkOrderDeclared` presente y sin OT, el servidor rechaza si no viene en
+    `true`. El formulario solo pregunta si el arranque trae `workOrderPrompt`. No pregunta en los cambios. David: *«no nos sale
+    rentable contratar a alguien que los persiga»*: la responsabilidad es de quien marcó la casilla.
 - **Informe mensual de cumplimiento de la política** (#A101; Alejandro, 13-oct: *«se publicará cada mes»*; decisiones de David
   del 14-oct). Sale solo el **primer día hábil del mes** (festivos de Colombia; el de octubre, el martes 3-nov), en horario laboral,
   con la pasada de `procesarAprobacionesPolitica` (sin activador aparte), para quien aprueba (`budgetApproverEmail`) con copia a
@@ -721,7 +729,7 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 
 | Hoja | Contenido |
 |---|---|
-| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
+| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `DECLARACION SIN OT` (#A139, quien creó sin OT confirmó que no se le cobra a ningún cliente), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
 | **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible), y `Nivel` (#A138, `OPERATIVO`/`DIRECTIVO`; menú 19), que no viaja. Ninguna de las dos viaja al directorio que recibe cada usuario. |
 | ~~INTEGRANTES~~ | **Eliminada en producción (2026-04-24).** El cableado legacy sigue en el código (#A50, limpieza pendiente). |
 | **MAESTROS** | Centros de costo. |
@@ -815,6 +823,7 @@ components/
   UpdateBanner.tsx         Aviso «Hay una versión nueva de la plataforma» cuando version.json cambia (#A124)
   CostEvidence.tsx         Soporte del costo: selector de «Confirmar costos» (Ctrl+V, arrastrar, elegir) y recuadro de cuándo y con qué se confirmó (#A128)
   HelpMenu.tsx             Botón «Ayuda» del encabezado: los manuales del rol, desde /manuales/ (#A130)
+  WorkOrderPrompt.tsx      Al enviar sin OT: escribirla o confirmar que el viaje no se le cobra a ningún cliente (#A139)
   MeasurementNoticeModal.tsx  Aviso de la medición del uso, con «Entendido» y constancia (#A138)
   Layout.tsx, ConfirmationDialog.tsx
 services/gasService.ts     Cliente HTTP hacia GAS (timeout 30 s + AbortController)
@@ -921,6 +930,14 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-03)
 
+- **#A139 (sin OT, a conciencia) en `main`, pendiente de pegar `Code.gs` (3-dic).** Lo pidieron Yurani y David por SOL-000826. Pegar
+  `Code.gs` → Guardar → versión nueva del web app; sin menús. Hasta que se pegue, el formulario no pregunta (el arranque no trae
+  `workOrderPrompt`). **No se vio la ventana en un navegador** (en el Mac no hay Chrome ni la exportación para `prueba:local`): mirarla
+  la primera vez en producción. **Siguiente paso sin código:** el correo de Yurani a GDM, Postventa e Ingeniería. Ya no tiene que
+  pedirles que escriban la OT en el asunto: el portal se la pide. Basta contarles que les va a preguntar, y que si marcan que no se le
+  cobra a un cliente queda a su nombre.
+  - Alejandro escribió a toda la organización que con la OT las aprueba solo. La reserva de #A136 («no decir que la OT exime») quedó
+    superada por él. La ventana dice lo que dijo David: sin OT, el costo va a la unidad y «podría tener retrasos».
 - **Revisión del 3-dic (Mac): producción = `main`, salvo un resto.** El frontend vivo es el build `269e6d34` (#A138; después solo hubo
   documentación). El web app publica las 219 funciones públicas del `Code.gs` de `main` y **una más que no está en el repo:
   `bajarDiegoAAnalista`**, el script temporal de #A77 (14-sep) que se debía borrar después de correrlo. Repetido no cambia nada (Diego ya
@@ -929,10 +946,12 @@ autorización) y verificar antes de crear una versión nueva del web app.
   Cómo se revisó: la lista `functionNames` que Apps Script mete en cualquier página del web app (`?view=costs-dashboard`) contra las
   funciones de nivel superior de `server/Code.gs`.
 
-- **Retomar en el Mac (2-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A138. El frontend en producción es
+- **Retomar (3-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A139 (#A138 desplegado; #A139 falta pegar). El frontend en producción es
   el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
   nuevo la exportación de la hoja: la del PC no viaja, porque trae datos personales.
-- **El rastreo de precios está detenido desde el 21-oct** (lo vi el 2-dic en la exportación del 1-dic).
+- **Rastreo de precios: David lo volvió a arrancar el 3-dic** (pegó `Rastreo.gs` y corrió `activarRastreo`). Revisar en la próxima
+  exportación que `COMPARATIVO PRECIOS` tenga búsquedas de diciembre. Queda decidir el plan de SerpApi (250 gratis o 1.000). Lo de antes:
+- **El rastreo de precios estuvo detenido del 21-oct al 3-dic** (lo vi el 2-dic en la exportación del 1-dic).
   - La última búsqueda de `COMPARATIVO PRECIOS` es del 21-oct a las 09:15.
   - `COMPARATIVO ESTADO` dice «TERMINADO: el rastreo terminó el 2026-10-21 (FIN_ESTUDIO). Para seguir, ejecute activarRastreo()».
   - El activador sigue corriendo cada 15 min sin buscar. La continuación de #A115 nunca arrancó, aunque el traspaso decía que se corrió
@@ -946,20 +965,20 @@ autorización) y verificar antes de crear una versión nueva del web app.
     - corrió el menú 19: 709 operativos, 15 directivos y 46 sin nivel;
     - creó la versión nueva del web app el 2-dic. La página del dashboard ya trae `costsDashboard_logWork`.
   - **Para revisar en la próxima exportación:** que `CONSTANCIA AVISOS` tenga «Entendidos» del aviso `medicion-uso-2026-12` y que `REGISTRO USO` tenga filas. Si no tiene, el error está en la medición, no en el despliegue.
-  - **Pendiente de David:**
-    - el nivel de los 46 sin nivel (Gestionar Usuarios → filtro «Sin nivel»);
-    - si quiere, pegar `Rastreo.gs` en su proyecto aparte.
+  - **El nivel de los 46 sin nivel: David decidió no hacerlo** (3-dic: «no tengo tiempo… tampoco lo creo importante»). Cuentan como
+    «sin nivel» en los informes. `Rastreo.gs`: pegado el 3-dic.
 - **#A138, entrega 2 (antes del 22-dic, decisión de David del 30-nov):**
   - el cierre mensual `METRICAS MES`, con las columnas del estándar. Se calcula el día 1 en la pasada de `procesarAprobacionesPolitica`, no se borra y se baja en CSV y .xlsx;
   - el reporte en **Métricas**, solo para administradores. El detalle por persona lo ven solo `MED_DETAIL_ALLOWED`;
   - el borrado del detalle a los 13 meses, en la limpieza semanal.
 
-  Le pidió a la sesión del reporte diario (`reportediario-…`) que le avise con cada entrega.
+  Le pidió a la sesión del reporte diario (`reportediario-…`) que le avise con cada entrega. **El 3-dic David no la recordaba** (se decidió
+  en la sesión del PC): se le explicó; **confirmar con él que sigue en pie antes de construirla.**
 - **SOL-000822 (1-dic):**
   - **El caso:** Juan Manuel Botero (Ingenergía) viaja de Bogotá a Barranquilla del 3 al 5 de diciembre. Alejandro negó la excepción por anticipación. Mauricio Isaza (Gerencia General) le autorizó a Yurani, por WhatsApp, que Juan Manuel asista en su reemplazo.
   - **Por qué no se reabre:** una negada no se reabre (#A77). Editar el estado en la hoja mezclaría la negación y la compra en la misma fila.
   - **Lo que acordamos:** David crea una nueva como administrador, así no queda esperando al CFO. Carga las opciones, salta la selección y confirma los costos con «Saltar etapa de aprobación» y la justificación de Mauricio. Laura compra.
-  - **Pendiente:** confirmar que quedó y que alguien le contó a Alejandro, porque a él no le llega ningún aviso.
+  - **Hecho:** David confirmó el 3-dic que quedó bien.
 - **Cifras del semestre 2 para el informe de logros (30-nov):** se le entregaron a la sesión del reporte diario.
   - Salieron de la exportación del 24-nov, en minutos laborales, con la misma cuenta de `_workingMinutesBetween_`.
   - Antes de #A138 no hay tiempo de trabajo, solo la hora de los clics: los minutos de la analista son declarados (150 → 20 min, abril).
@@ -986,6 +1005,8 @@ autorización) y verificar antes de crear una versión nueva del web app.
   Los pasos exactos, la tabla final y el mensaje para Yurani están en el Word «Ajustes aprobadores - archivo de Yurani 1-dic-2026.docx», en la
   misma carpeta de Descargas del PC. La tabla de MISC lista para pegar (Q2:R33, 32 filas) está en «Responsables por unidad - para pegar en
   MISC.xlsx». Ninguno de los dos va al repo.
+  - **Hecho (3-dic):** David confirmó que el ajuste de Yurani quedó aplicado. Al retomar, revisar en la próxima exportación que Kelly y
+    Alejandra no aprueban a nadie y que la tabla de MISC quedó como el Excel.
   - **Estado (2-dic):** la parte A (Ed. Masiva) ya está aplicada: Álvaro aprueba a 13. Falta que David pegue la tabla en MISC, marque a Yesid
     como autoaprobador y le mande el mensaje a Yurani. Al retomar, revisar en la próxima exportación que Kelly y Alejandra no aprueban a nadie
     y que la tabla de MISC quedó como el Excel.

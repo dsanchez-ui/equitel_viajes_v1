@@ -401,6 +401,7 @@ La única vez que algo espera es si otro admin está creando otro usuario (o cam
 - `PENALIDAD CAMBIO` (#A103): de lo que costó un cambio, cuánto es penalidad y cargos (pesos). La escribe el área de compras al confirmar el costo del cambio.
 - `REEMPLAZADA POR` (#A103): en la solicitud original, el ID del cambio que la reemplazó («Cambiada»). La original comprada no se anula: su tiquete se pagó y su costo sigue contando.
 - `SOPORTE COSTO (JSON)` (#A128): cada confirmación de costos, con cuándo, quién, cuánto y los soportes que adjuntó el área de compras (los archivos `SoporteCosto_…` de la carpeta de la solicitud). La escribe el sistema: **no editar**. Si se confirmó más de una vez, la última es la que ven el aprobador y el viajero.
+- `DECLARACION SIN OT` (#A139): la solicitud se creó sin orden de trabajo y quien la creó confirmó que el viaje no se le cobra a ningún cliente (`SI · correo · fecha`). Vacía = trae OT, o se creó antes de que el formulario lo preguntara. La escribe el sistema: **no editar**.
 - `CIUDAD REGRESO` (#A134): la ciudad a la que llega el vuelo de regreso cuando no es el origen (se pide con «Cambiar mi viaje» → *Regreso a otra ciudad*). Vacía = regresa al origen. La escribe el sistema: **no editar**.
 - `UNIDAD DEL VIAJERO` (#A133): la unidad a la que pertenece el primer pasajero. Si es distinta de `UNIDAD DE NEGOCIO` (la que paga, la dueña del centro de costos), el viaje se cargó a otra unidad. La escribe el sistema.
 - `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133): a quién se le pidió el voto por la unidad del centro de costos (correos) y su decisión (`Sí_correo_fecha` / `No_correo_fecha`). Vacías = no hacía falta. Las escribe el sistema: **no editar**.
@@ -410,7 +411,7 @@ Todas las crea el menú *12. Columnas de compra y resumen de facturas* (o el sis
 
 ### 12. Columnas de compra y resumen de facturas
 
-Crea al final de la hoja las columnas `AEROLINEA`, `CANAL DE COMPRA`, `AEROLINEA REGRESO`, `HOTEL RESERVADO`, `CANAL DE COMPRA HOTEL`, `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION`, `MALETA DE BODEGA`, `VALOR COMPRA TIQUETES`, `VALOR COMPRA HOTEL`, `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA`, `GRUPO MULTIDESTINO`, `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO`, `REEMPLAZADA POR`, `SOPORTE COSTO (JSON)` y `AVISO FACTURAS OMITIDO` si aún no existen, y muestra cuántas solicitudes `RESERVADO` hay en cada lista:
+Crea al final de la hoja las columnas `AEROLINEA`, `CANAL DE COMPRA`, `AEROLINEA REGRESO`, `HOTEL RESERVADO`, `CANAL DE COMPRA HOTEL`, `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION`, `MALETA DE BODEGA`, `VALOR COMPRA TIQUETES`, `VALOR COMPRA HOTEL`, `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA`, `GRUPO MULTIDESTINO`, `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO`, `REEMPLAZADA POR`, `SOPORTE COSTO (JSON)`, `DECLARACION SIN OT` y `AVISO FACTURAS OMITIDO` si aún no existen, y muestra cuántas solicitudes `RESERVADO` hay en cada lista:
 - **listas para cerrar:** viaje terminado, facturas que suman lo cotizado o más (diferencias menores a $1.000 son redondeo) y un PDF subido por cada factura escrita
 - **facturas por revisar:** les faltan facturas o PDF, a partir del día 7 después del viaje
 - avisos omitidos y solicitudes en espera
@@ -578,4 +579,4 @@ Se calculan al leer la solicitud y no se guardan como columnas — son derivados
 
 ---
 
-*Última actualización: 2026-11-20*
+*Última actualización: 2026-12-03*
