@@ -231,8 +231,11 @@ export interface PolicyApprovalInfo {
 
 export interface Passenger {
   name: string;
+  /** Cédula o, si la persona no tiene cédula colombiana, número de pasaporte (#A141). */
   idNumber: string;
   email?: string;
+  /** #A141: 'PASAPORTE' si `idNumber` es un pasaporte. Ausente = cédula (o un backend anterior). */
+  idType?: 'CC' | 'PASAPORTE';
 }
 
 export interface Integrant {
@@ -243,6 +246,8 @@ export interface Integrant {
   approverEmail: string;
   /** #A133: unidad de negocio a la que pertenece (columna «Unidad de negocio» de USUARIOS). undefined = backend anterior. */
   businessUnit?: string;
+  /** #A141: 'PASAPORTE' si se registró con pasaporte (no tiene cédula colombiana). Ausente = cédula. */
+  idType?: 'CC' | 'PASAPORTE';
 }
 
 export interface FlightDetails {
@@ -308,6 +313,8 @@ export interface BirthdateStatus {
   registered: boolean;
   hasBirthdate: boolean;
   hasPhone?: boolean; // #A75: si ya tiene celular válido; ausente con un backend anterior
+  docType?: 'CC' | 'PASAPORTE'; // #A141: tipo de documento de un registrado ('CC' si no está registrado)
+  hasPassportNumber?: boolean; // #A141: si ya tiene número de pasaporte; nunca el número. Ausente con un backend anterior
 }
 
 // Fecha de nacimiento y celular de un pasajero para el detalle de la solicitud.
@@ -318,6 +325,8 @@ export interface PassengerAdminInfo {
   birthdate: string; // 'AAAA-MM-DD' o '' si falta
   source: 'USUARIOS' | 'SOLICITUD' | 'NONE';
   phone?: string; // celular de 10 dígitos o '' si no hay (#A74); ausente con un backend anterior
+  docType?: 'CC' | 'PASAPORTE'; // #A141: con PASAPORTE, `cedula` es el pasaporte y la persona no tiene cédula guardada
+  passport?: string; // #A141: número de pasaporte ('' si no se ha registrado); ausente con un backend anterior
 }
 
 export interface TravelRequest {

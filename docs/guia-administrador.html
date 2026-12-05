@@ -213,6 +213,10 @@ sí se publica en <code>/manuales/</code>.</p>
 <td>Texto libre. Puede tener marcadores internos como <code>[CONSULTA_USUARIO_PENDIENTE]</code>, <code>[ETAPA SALTADA por …]</code>, <code>[RESERVA]: Registrada sin notificación al usuario</code> o <code>[OTRA UNIDAD]: …</code> (#A133).</td>
 </tr>
 <tr>
+<td><code>CÉDULA PERSONA 1…5</code>, <code>TIPO DOCUMENTO PASAJEROS (JSON)</code>, <code>PASAPORTES PASAJEROS (JSON)</code></td>
+<td>#A141: el documento de cada pasajero (cédula o, si no tiene cédula colombiana, el pasaporte; un pasaporte se escribe como texto para que Sheets no le quite ceros), <code>{documento: &quot;PASAPORTE&quot;}</code> de quienes viajan con pasaporte (lo calcula el servidor: el de un registrado sale de la columna <code>Tipo Documento</code> de USUARIOS; el de un externo, de la casilla del formulario o de que tenga letras) y <code>{cédula: pasaporte}</code> del número de pasaporte opcional de los externos con cédula. El de los registrados va en la columna <code>Numero Pasaporte</code> de USUARIOS. El número solo sale al navegador de un administrador, dentro de <code>getRequestById</code> (como la fecha de nacimiento, #A71); el directorio y <code>getBirthdateStatus</code> solo dicen el tipo y <strong>si</strong> lo tiene.</td>
+</tr>
+<tr>
 <td><code>UNIDAD DE NEGOCIO</code>, <code>UNIDAD DEL VIAJERO</code>, <code>APROBADOR OTRA UNIDAD</code>, <code>APROBADO OTRA UNIDAD</code></td>
 <td>#A133: la unidad que paga (la dueña del centro de costos, la decide el servidor con «CDS vs UDEN»), la del primer pasajero (columna <code>Unidad de negocio</code> de USUARIOS, o la que eligió si no tiene), a quién se le pidió el voto por la unidad del centro de costos (tabla <code>RESPONSABLE UNIDAD</code> de MISC, sin el propio viajero ni quien pide) y su decisión. Rol <code>OTHER_UNIT</code> en los enlaces firmados, «Mis aprobaciones» y la línea de tiempo; un voto de la misma persona en otro rol lo cubre (<code>_ouEffective_</code>).</td>
 </tr>

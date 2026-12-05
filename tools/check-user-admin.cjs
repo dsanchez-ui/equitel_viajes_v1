@@ -294,10 +294,10 @@ function main() {
   }
   const mlist = ctx.mobileAdmin_run('admin@p.co', 'ok', 'usuarios_listAll', []);
   const m100 = mlist.find((u) => u.cedula === '100');
-  eq('móvil: la lista no trae fechas de nacimiento ni celulares, sí la unidad', ['fechaNacimiento' in m100, 'celular' in m100, m100.unidadNegocio], [false, false, POT]);
+  eq('móvil: la lista no trae fechas de nacimiento ni celulares, sí la unidad', ['fechaNacimiento' in m100, 'celular' in m100, 'pasaporte' in m100, m100.unidadNegocio], [false, false, false, POT]); // #A141: ni números de pasaporte
   reset();
   ok('móvil: el detalle es privado (no se puede llamar con google.script.run)', typeof ctx.usuarios_getUserDetail === 'undefined' && typeof ctx._usuariosGetUserDetail_ === 'function');
-  eq('móvil: el detalle de una persona sí', ctx.mobileAdmin_run('admin@p.co', 'ok', 'usuarios_getUserDetail', ['100']), { cedula: '100', fechaNacimiento: '1990-05-06', celular: '3001234567' });
+  eq('móvil: el detalle de una persona sí', ctx.mobileAdmin_run('admin@p.co', 'ok', 'usuarios_getUserDetail', ['100']), { cedula: '100', fechaNacimiento: '1990-05-06', celular: '3001234567', pasaporte: '' }); // #A141: y el número de pasaporte
   reset();
   throws('móvil: Laura no cambia responsables aunque use el panel', () => ctx.mobileAdmin_run('admin@p.co', 'ok', 'usuarios_setResponsables', [POT, ['sigarcia@p.co']]), /reservado/);
   reset(); who.active = 'admin@p.co';

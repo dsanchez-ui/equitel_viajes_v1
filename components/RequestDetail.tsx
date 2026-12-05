@@ -12,6 +12,7 @@ import {
 } from './RequestInfoSections';
 import { hotelPurchaseLabel, purchaseAirlineLabel, purchaseChannelLabel } from '../utils/purchase';
 import { fareBaggageLabel, fareShort } from '../utils/fare';
+import { docTypeLabel, passengerDocType } from '../utils/document';
 import { StageTimeline } from './StageTimeline';
 import { CostEvidenceBox } from './CostEvidence';
 
@@ -108,7 +109,7 @@ const ApprovalStatusRow = ({
 // PASSPORT PANEL — solo para internacionales. Consulta canónico.
 // ============================================================
 interface PassportsPanelProps {
-    passengers: { name: string; idNumber: string; email?: string }[];
+    passengers: { name: string; idNumber: string; email?: string; idType?: 'CC' | 'PASAPORTE' }[];
     requestId: string;
 }
 
@@ -179,7 +180,7 @@ const PassportsPanel: React.FC<PassportsPanelProps> = ({ passengers, requestId }
                     if (!cedKey) {
                         return (
                             <div key={`pp-${idx}`} className="bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-500">
-                                {p.name || `Pasajero ${idx + 1}`} — sin cédula
+                                {p.name || `Pasajero ${idx + 1}`} — sin documento
                             </div>
                         );
                     }
@@ -198,7 +199,7 @@ const PassportsPanel: React.FC<PassportsPanelProps> = ({ passengers, requestId }
                             <div key={`pp-${idx}`} className="bg-white border border-indigo-100 rounded px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                                 <div className="text-xs text-gray-800">
                                     <span className="font-bold">{p.name}</span>
-                                    <span className="text-gray-500 font-mono"> — CC {p.idNumber}</span>
+                                    <span className="text-gray-500 font-mono"> — {docTypeLabel(passengerDocType(p))} {p.idNumber}</span>
                                     <span className="text-green-700"> · cargado el {fechaTxt}</span>
                                 </div>
                                 <div className="flex gap-2">
@@ -227,7 +228,7 @@ const PassportsPanel: React.FC<PassportsPanelProps> = ({ passengers, requestId }
                         <div key={`pp-${idx}`} className="bg-red-50 border border-red-300 rounded px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                             <div className="text-xs text-red-800">
                                 <span className="font-bold">{p.name}</span>
-                                <span className="text-red-700 font-mono"> — CC {p.idNumber} — sin pasaporte cargado</span>
+                                <span className="text-red-700 font-mono"> — {docTypeLabel(passengerDocType(p))} {p.idNumber} — sin pasaporte cargado</span>
                             </div>
                             <button
                                 type="button"

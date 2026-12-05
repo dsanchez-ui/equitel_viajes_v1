@@ -3,6 +3,7 @@ import { TravelRequest, PassengerAdminInfo, Option } from '../types';
 import { getDaysDiff, formatToDDMMYYYY } from '../utils/dateUtils';
 import { ageOnDate, todayIsoLocal } from '../utils/birthdate';
 import { formatPhone } from '../utils/phone';
+import { normalizeDocId, passengerDocType, docTypeLabel } from '../utils/document';
 
 /**
  * Secciones de solo lectura del detalle de una solicitud (#A81). Las usan el
@@ -18,7 +19,8 @@ const getDriveFallbackUrl = (driveId: string) => `https://drive.google.com/thumb
 // Viewer URL for "open in new tab"
 const getViewerUrl = (driveId: string) => `https://drive.google.com/file/d/${driveId}/view?usp=sharing`;
 
-export const sanitizeCedula = (raw: string) => String(raw || '').replace(/\D+/g, '').substring(0, 30);
+// #A141: el mismo normalizador del servidor (una cédula queda igual; un pasaporte conserva sus letras).
+export const sanitizeCedula = (raw: string) => normalizeDocId(raw);
 
 // ============================================================
 // FECHA DE NACIMIENTO Y CELULAR por pasajero (C2 y #A74, 2026-09-10).
@@ -68,17 +70,43 @@ const PassengerPhonePart: React.FC<{ entry?: PassengerAdminInfo }> = ({ entry })
     );
 };
 
+// #A141: el número de pasaporte de quien tiene cédula (con pasaporte como documento ya está arriba, en su rótulo).
+// Solo administradores, como la fecha. Sin `passport` = backend anterior: no se muestra nada.
+const PassengerPassportPart: React.FC<{ entry?: PassengerAdminInfo }> = ({ entry }) => {
+    if (!entry || entry.passport === undefined || entry.docType === 'PASAPORTE') return null;
+    if (!entry.passport) {
+        return <span className="text-[11px] text-gray-400" data-passport-number="">🛂 Sin número de pasaporte</span>;
+    }
+    return (
+        <span className="text-xs text-gray-600" data-passport-number={entry.passport}>
+            🛂 Pasaporte: <span className="font-mono select-all">{entry.passport}</span>
+        </span>
+    );
+};
+
 const PassengerAdminInfoLine: React.FC<{ state: BirthdatesLoadState; entry?: PassengerAdminInfo }> = ({ state, entry }) => {
     if (state === 'loading' || state === 'idle') {
-        return <span className="text-[11px] text-gray-400 animate-pulse">Fecha de nacimiento y celular…</span>;
+        return <span className="text-[11px] text-gray-400 animate-pulse">Fecha de nacimiento, celular y pasaporte…</span>;
     }
     if (state === 'error') {
-        return <span className="text-[11px] text-gray-400">No se pudo cargar la fecha de nacimiento ni el celular.</span>;
+        return <span className="text-[11px] text-gray-400">No se pudo cargar la fecha de nacimiento, el celular ni el pasaporte.</span>;
     }
     return (
         <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <PassengerBirthdatePart entry={entry} />
             <PassengerPhonePart entry={entry} />
+            <PassengerPassportPart entry={entry} />
+        </span>
+    );
+};
+
+/** #A141: «CC: 123» o «Pasaporte: AB123 · sin cédula colombiana», para cualquiera que vea la solicitud. */
+export const PassengerDocText: React.FC<{ passenger: { idNumber: string; idType?: string }; className?: string }> = ({ passenger, className }) => {
+    const type = passengerDocType(passenger);
+    return (
+        <span className={className || 'text-xs text-gray-500 font-mono'} data-doc-type={type}>
+            {docTypeLabel(type)}: {passenger.idNumber}
+            {type === 'PASAPORTE' && <span className="font-sans text-[10px] text-gray-400"> · sin cédula colombiana</span>}
         </span>
     );
 };
@@ -226,7 +254,7 @@ export const RequestPassengersHotelInfo: React.FC<{
                                             {request.passengers.map((p, idx) => (
                                                 <div key={idx} className="flex flex-col bg-gray-50 p-2 rounded border border-gray-100">
                                                     <span className="font-bold text-gray-800 text-sm">{p.name}</span>
-                                                    <span className="text-xs text-gray-500 font-mono">CC: {p.idNumber}</span>
+                                                    <PassengerDocText passenger={p} />
                                                     {isAdmin && (
                                                         <PassengerAdminInfoLine state={passengerInfoState} entry={passengerInfoByCedula[sanitizeCedula(p.idNumber)]} />
                                                     )}

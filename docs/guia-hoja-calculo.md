@@ -39,7 +39,7 @@ Una fila por cada solicitud de viaje u hospedaje que se haya creado. Tiene 75 co
 ### USUARIOS
 
 Directorio de todas las personas que pueden usar el portal. Cada fila es una persona con:
-- Cédula
+- Cédula (o el número de pasaporte de quien no tiene cédula colombiana, #A141: ver `Tipo Documento`)
 - Nombre
 - Correo corporativo
 - Empresa (Cumandes, Equitel, Ingenergía, LAP)
@@ -50,6 +50,9 @@ Directorio de todas las personas que pueden usar el portal. Cada fila es una per
 - `Unidad de negocio` (#A133, al final): la unidad a la que **pertenece** la persona, escrita como en «CDS vs UDEN» (p. ej. `POTENCIA (GDM - P&M)`). El formulario la toma para el primer pasajero y decide con ella si un centro de costos es de otra unidad. Vacía = el formulario le pregunta a la persona la primera vez que es el primer pasajero y la guarda aquí (nunca cambia una escrita). La llena también el **menú 17**. Se ve y se corrige en **Gestionar Usuarios** (pestaña Usuarios, o Ed. Masiva para varias personas) o en el panel móvil, eligiéndola de la lista (#A135); a mano también se puede, escribiéndola igual que en «CDS vs UDEN» (el menú 17 avisa si alguna está mal escrita).
 
 - `Nivel` (#A138, al final): `OPERATIVO` o `DIRECTIVO` (directivo = gerente, director o jefe de unidad), como en el formato del informe de logros. Separa las horas de cada nivel en la medición del uso. Lo propone el **menú 19** y se cambia en **Gestionar Usuarios** (campo *Nivel*, filtro «Sin nivel» y Ed. Masiva). Vacío = la persona sale «sin nivel» en la medición.
+
+- `Tipo Documento` (#A141, al final; la crea el portal la primera vez): `PASAPORTE` si la persona no tiene cédula colombiana y se registró con su pasaporte; vacía = cédula. Con pasaporte, la primera columna (la de la cédula) **es** el número de pasaporte, con letras y números: aprobadores, PIN y todo lo demás funcionan igual. Se cambia en **Gestionar Usuarios** (campo *Tipo de documento*), no a mano.
+- `Numero Pasaporte` (#A141, al final, opcional): el número de pasaporte de quien sí tiene cédula, para que el área de compras no tenga que pedirlo en cada viaje internacional. Lo escribe la persona la primera vez en el formulario de un viaje internacional (nunca reemplaza uno guardado) o el administrador en **Gestionar Usuarios**. Solo lo ven los administradores, en el detalle de la solicitud.
 
 **Tip:** puedes convertir esta hoja a una **tabla de Google Sheets** (menú Formato → Convertir a tabla) para tener filtros por columna, formato bonito, y poder referenciar columnas por nombre en otras fórmulas. No afecta el portal.
 
@@ -199,6 +202,8 @@ Abre un panel lateral a la derecha con **6 pestañas**. Esta es la herramienta p
 - **Eliminar** (solo cuando estás editando): borra al usuario.
 - **Borrar PIN** (solo cuando estás editando): borra el PIN del usuario para forzarle a generar uno nuevo en su próximo login.
 - **Cancelar / Guardar**: descartar o guardar los cambios.
+
+**Tipo de documento y número de pasaporte** (#A141): *Cédula de ciudadanía* o *Pasaporte (no tiene cédula colombiana)*. Con pasaporte, el campo de la cédula se llama «Número de pasaporte» y acepta letras (de 5 a 20 letras y números). Quien tiene cédula puede tener además su **número de pasaporte** (opcional); al editar, solo se guarda si lo tocas.
 
 **Unidad de negocio** (#A135): la lista tiene las unidades de «CDS vs UDEN». Al editar, solo se guarda si la cambias: si la que estaba escrita en la hoja no es una de la lista, el formulario lo avisa en rojo para que elijas la correcta. «— Sin unidad —» la borra (el portal se la preguntará a la persona la primera vez que sea primer pasajero).
 

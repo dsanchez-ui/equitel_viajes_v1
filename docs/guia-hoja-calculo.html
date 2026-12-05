@@ -105,7 +105,7 @@
 <p>Directorio de todas las personas que pueden usar el portal. Cada fila es una persona con:</p>
 <ul>
 <li>
-<p>Cédula</p>
+<p>Cédula (o el número de pasaporte de quien no tiene cédula colombiana, #A141: ver <code>Tipo Documento</code>)</p>
 </li>
 <li>
 <p>Nombre</p>
@@ -133,6 +133,12 @@
 </li>
 <li>
 <p><code>Nivel</code> (#A138, al final): <code>OPERATIVO</code> o <code>DIRECTIVO</code> (directivo = gerente, director o jefe de unidad), como en el formato del informe de logros. Separa las horas de cada nivel en la medición del uso. Lo propone el <strong>menú 19</strong> y se cambia en <strong>Gestionar Usuarios</strong> (campo <em>Nivel</em>, filtro «Sin nivel» y Ed. Masiva). Vacío = la persona sale «sin nivel» en la medición.</p>
+</li>
+<li>
+<p><code>Tipo Documento</code> (#A141, al final; la crea el portal la primera vez): <code>PASAPORTE</code> si la persona no tiene cédula colombiana y se registró con su pasaporte; vacía = cédula. Con pasaporte, la primera columna (la de la cédula) <strong>es</strong> el número de pasaporte, con letras y números: aprobadores, PIN y todo lo demás funcionan igual. Se cambia en <strong>Gestionar Usuarios</strong> (campo <em>Tipo de documento</em>), no a mano.</p>
+</li>
+<li>
+<p><code>Numero Pasaporte</code> (#A141, al final, opcional): el número de pasaporte de quien sí tiene cédula, para que el área de compras no tenga que pedirlo en cada viaje internacional. Lo escribe la persona la primera vez en el formulario de un viaje internacional (nunca reemplaza uno guardado) o el administrador en <strong>Gestionar Usuarios</strong>. Solo lo ven los administradores, en el detalle de la solicitud.</p>
 </li>
 </ul>
 <p><strong>Tip:</strong> puedes convertir esta hoja a una <strong>tabla de Google Sheets</strong> (menú Formato → Convertir a tabla) para tener filtros por columna, formato bonito, y poder referenciar columnas por nombre en otras fórmulas. No afecta el portal.</p>
@@ -247,6 +253,7 @@ nada de la plataforma depende de ellas.</p>
 <li><strong>Borrar PIN</strong> (solo cuando estás editando): borra el PIN del usuario para forzarle a generar uno nuevo en su próximo login.</li>
 <li><strong>Cancelar / Guardar</strong>: descartar o guardar los cambios.</li>
 </ul>
+<p><strong>Tipo de documento y número de pasaporte</strong> (#A141): <em>Cédula de ciudadanía</em> o <em>Pasaporte (no tiene cédula colombiana)</em>. Con pasaporte, el campo de la cédula se llama «Número de pasaporte» y acepta letras (de 5 a 20 letras y números). Quien tiene cédula puede tener además su <strong>número de pasaporte</strong> (opcional); al editar, solo se guarda si lo tocas.</p>
 <p><strong>Unidad de negocio</strong> (#A135): la lista tiene las unidades de «CDS vs UDEN». Al editar, solo se guarda si la cambias: si la que estaba escrita en la hoja no es una de la lista, el formulario lo avisa en rojo para que elijas la correcta. «— Sin unidad —» la borra (el portal se la preguntará a la persona la primera vez que sea primer pasajero).</p>
 <p><strong>Cómo agregar aprobadores a un usuario:</strong></p>
 <ol>

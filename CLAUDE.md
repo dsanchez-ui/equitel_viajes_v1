@@ -29,7 +29,7 @@ archivos; Gmail para notificaciones.
    producción** (ver Mapa de despliegue).
 2. **Verificar siempre antes de proponer un push:** `npm run verify` (typecheck +
    sintaxis del backend + paridad del validador de OT + reglas de fecha de
-   nacimiento, de celular, de costos, de aerolínea/canal y de tarifa + estadísticas de compra +
+   nacimiento, de celular, de documento (cédula o pasaporte), de costos, de aerolínea/canal y de tarifa + estadísticas de compra +
    facturas por cerrar y por revisar + aprobación del CFO por la política + informe mensual +
    rastreo de precios + velocidad y análisis de ahorro + cambios de viaje + avisos a los aprobadores, «Mis aprobaciones» y la línea de tiempo + soporte del costo + desglose del presupuesto con OT + reporte en Excel de una unidad + centros de costos de otra unidad + administración de usuarios y panel móvil + enlaces con dominio + medición del uso + manuales publicados + build + un solo archivo JavaScript con su `version.json`). Debe salir en verde.
    Para probar la app tal cual quedará, antes del push: `npm run prueba:local -- --base "<exportación .xlsx>"`
@@ -70,7 +70,7 @@ archivos; Gmail para notificaciones.
 ```bash
 npm install          # regenerar SIEMPRE por máquina — ver MIGRACION.md
 npm run dev          # servidor de desarrollo, puerto 3000
-npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + medición del uso + manuales + build + un solo .js y version.json  ← antes de cualquier push
+npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + documento/pasaporte + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + medición del uso + manuales + build + un solo .js y version.json  ← antes de cualquier push
 npm run prueba:local -- --base "/ruta/exportación.xlsx"   # entorno de prueba local: app de producción + Code.gs real sobre una copia; correos a una bandeja local
 npm run build        # build de producción a dist/
 npm run build:guia   # regenera los PDF de docs/ (requiere Chrome instalado)
@@ -193,6 +193,20 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
   sidebar y en el panel móvil: vacío está bien, pero si se escribe debe ser un
   celular válido (10 dígitos que empiezan por 3). Nunca bloquea por estar vacío ni
   hace esperar en solo hospedaje.
+- **Cédula o pasaporte** (#A141; pedido de Laura, por David, 4-dic). Quien no tiene cédula colombiana se registra **con su pasaporte**:
+  `Tipo Documento` = `PASAPORTE` en USUARIOS y la columna A **es** el pasaporte (letras y números, 5 a 20, con al menos un número), así que
+  aprobador, directorio y carpeta del pasaporte funcionan igual. Se elige en Gestión de Usuarios (sidebar y panel móvil); en el formulario,
+  un externo con letras es pasaporte y uno solo con números tiene la casilla «Es un pasaporte». La solicitud dice «Pasaporte: X · sin
+  cédula colombiana». **Un solo normalizador** (`_sanitizeCedula_` ↔ `normalizeDocId`): mayúsculas, letras y números; con una cédula da lo
+  mismo que antes (ninguna guardada tiene letras). Un documento que no sea un número simple se escribe en una celda con formato de texto
+  (`_docIdNeedsText_`), nunca con apóstrofo.
+  - **Número de pasaporte de quien tiene cédula** (opcional, como el celular): `Numero Pasaporte` de USUARIOS. El formulario lo ofrece solo en
+    viajes **internacionales** a quien no lo tiene; se guarda **una vez** (nunca reemplaza uno guardado: eso se hace en Gestión de Usuarios);
+    el de un externo, solo en la solicitud (`PASAPORTES PASAJEROS (JSON)`). **Solo lo ven los administradores**, en el detalle con la fecha
+    y el celular (#A71); al directorio y a `getBirthdateStatus` solo llega **si** lo tiene. El tipo de cada pasajero lo calcula el servidor
+    (`TIPO DOCUMENTO PASAJEROS (JSON)`), nunca el navegador para un registrado.
+  - No cubre la cédula de extranjería (numérica: se registra como cédula) ni cambia la columna G de quienes aprueba alguien al cambiarle el
+    documento (se usa «Reemplazar», como con una cédula). Gemelo `utils/document.ts`; `tools/check-document-rules.cjs`.
 - **Saltar la etapa de aprobación: solo Yurani Prieto y David Sánchez** (#A77, pedido de
   Yurani, 2026-09-14). Es una lista fija en el código (`SKIP_APPROVAL_ALLOWED`) y además
   deben ser administradores. **No depende del rol superadmin**: dar superadmin a alguien
@@ -734,8 +748,8 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 
 | Hoja | Contenido |
 |---|---|
-| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `DECLARACION SIN OT` (#A139, quien creó sin OT confirmó que no se le cobra a ningún cliente), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
-| **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible), y `Nivel` (#A138, `OPERATIVO`/`DIRECTIVO`; menú 19), que no viaja. Ninguna de las dos viaja al directorio que recibe cada usuario. |
+| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `DECLARACION SIN OT` (#A139, quien creó sin OT confirmó que no se le cobra a ningún cliente), `TIPO DOCUMENTO PASAJEROS (JSON)` (#A141, `{documento: "PASAPORTE"}`, lo calcula el servidor) y `PASAPORTES PASAJEROS (JSON)` (#A141, el número de pasaporte de los externos con cédula), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
+| **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible), y `Nivel` (#A138, `OPERATIVO`/`DIRECTIVO`; menú 19), que no viaja. Ninguna de las dos viaja al directorio que recibe cada usuario. `Tipo Documento` (#A141, `PASAPORTE` o vacía = cédula; con pasaporte la columna A es el pasaporte, en celda de texto) y `Numero Pasaporte` (#A141, opcional, de quien tiene cédula; **no** viaja: solo el detalle de administradores) siguen la misma regla y las crea el sistema la primera vez. |
 | ~~INTEGRANTES~~ | **Eliminada en producción (2026-04-24).** El cableado legacy sigue en el código (#A50, limpieza pendiente). |
 | **MAESTROS** | Centros de costo. |
 | **CDS vs UDEN** | Relación centro de costo ↔ unidad de negocio. |
@@ -837,6 +851,7 @@ utils/EmailGenerator.ts    Generación de correos HTML (import normal, nunca baj
 utils/workOrder.ts         Validación de OT (gemelo de Code.gs, #A66)
 utils/birthdate.ts         Validación de fecha de nacimiento (gemelo de Code.gs, #A70)
 utils/phone.ts             Validación de celular opcional (gemelo de Code.gs, #A75)
+utils/document.ts          Cédula o pasaporte: normalizar el documento y validar el pasaporte (gemelo de Code.gs, #A141)
 utils/money.ts             Costos en pesos: formato, mínimo y valor pagado (gemelo de Code.gs, #A79, #A102)
 utils/purchase.ts          Aerolínea, canal de compra y hotel reservado (gemelo de Code.gs, #A82, #A94)
 utils/fare.ts              Tarifa del tiquete por noches y su justificación (gemelo de Code.gs, #A95)
@@ -855,6 +870,7 @@ tools/check-gas-syntax.cjs Verifica sintaxis de Code.gs y del JS de los HTML
 tools/check-workorder-parity.cjs  Frontend y backend validan la OT igual (#A66)
 tools/check-birthdate-rules.cjs   Reglas de fecha de nacimiento; frontend y backend coinciden (#A68/#A70)
 tools/check-phone-rules.cjs       Reglas de celular; frontend y backend coinciden (#A75)
+tools/check-document-rules.cjs    Cédula o pasaporte: gemelos, cédulas iguales que antes y Code.gs sobre una hoja sintética (usuarios, solicitud, detalle) (#A141)
 tools/check-cost-rules.cjs        Reglas de costos en pesos; frontend y backend coinciden (#A79)
 tools/check-purchase-stats.cjs    Estadísticas de compra con una hoja sintética, festivos y permiso (#A80)
 tools/check-purchase-info-rules.cjs  Aerolínea, canal y hotel; frontend y backend coinciden (#A82, #A94)
@@ -933,7 +949,19 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-12-03)
+### Para retomar (estado al 2026-12-04)
+
+- **#A141 (cédula o pasaporte; número de pasaporte de quien tiene cédula; pedido de Laura): en `main`, PENDIENTE DE DESPLEGAR.**
+  `npm run verify` en verde (151 comprobaciones nuevas) y probado de punta a punta en `npm run prueba:local` (crear un usuario con pasaporte
+  en el panel móvil, solicitud internacional con un registrado con pasaporte, externos con letras y con la casilla, el número opcional que
+  se guarda una vez y que el solicitante no recibe). **Orden:** (1) David pega `Code.gs` y `AdminSidebar.html` y crea la versión nueva del
+  web app; (2) después, el push del frontend. Al revés, un pasaporte con letras perdería las letras en el servidor viejo. No hay menú que
+  correr. Después: avisarle a Laura (Gestión de Usuarios → «Tipo de documento»; en internacionales, el número de pasaporte opcional en el
+  formulario y en el detalle junto a la fecha de nacimiento).
+- **cross-spawn (dependencia de `serve`, en la imagen de producción): desde el 13-dic**, override a la **7.1.1** (no la 7.1.0: la alerta
+  GHSA-w3gc-668g-rf8f afecta hasta antes de la 7.1.1; salió el 28-nov y cumple las dos semanas la noche del 12-dic). Las tres alertas son
+  solo de Windows y producción corre en Linux (Alpine): no hay prisa. Antes de subir: `npm audit --omit=dev`, `npm run verify` y el visto
+  bueno de David (regla 1).
 
 - **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): DESPLEGADOS el 3-dic.** Frontend build `2b6e2c3a`; David
   pegó `Code.gs` y publicó la versión nueva el mismo día, con el visto bueno de Yurani. **Falta confirmar en pantalla** (desde afuera no se

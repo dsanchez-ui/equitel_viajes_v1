@@ -2,6 +2,7 @@
 import { TravelRequest } from '../types';
 import { LOGO_URL } from '../constants';
 import { getDaysDiff } from './dateUtils';
+import { passengerDocType } from './document';
 
 /** Escapes HTML special characters to prevent XSS in email templates. */
 function escapeHtml(unsafe: string | undefined | null): string {
@@ -28,7 +29,7 @@ export const generateTravelRequestEmail = (data: Partial<TravelRequest>, isModif
 
   // Passenger List
   const passengerList = (data.passengers || []).map(p =>
-    `<li style="margin-bottom: 4px;">${escapeHtml(p.name)} <span style="color:#6b7280; font-size:12px;">(${escapeHtml(p.idNumber)})</span></li>`
+    `<li style="margin-bottom: 4px;">${escapeHtml(p.name)} <span style="color:#6b7280; font-size:12px;">(${passengerDocType(p) === 'PASAPORTE' ? 'Pasaporte ' : ''}${escapeHtml(p.idNumber)})</span></li>`
   ).join('');
 
   // Cost Center Display

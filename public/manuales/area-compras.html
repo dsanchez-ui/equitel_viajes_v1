@@ -206,7 +206,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <h3>3.2 Revisar selección y confirmar costos (PENDIENTE_CONFIRMACION_COSTO → PENDIENTE_APROBACION)</h3>
 <ol>
 <li>Fila con status <code>PENDIENTE_CONFIRMACION_COSTO</code></li>
-<li><strong>“Confirmar costos”</strong> abre un modal con todo el detalle de la solicitud a la izquierda (#A81): viaje, datos corporativos y OT, pasajeros con su fecha de nacimiento y celular, hospedaje, observaciones y las imágenes de las opciones. A la derecha, el texto que escribió el usuario (“Opción A, categoría Económica…”) y el formulario. Ya no hace falta abrir la solicitud en otra pestaña.</li>
+<li><strong>“Confirmar costos”</strong> abre un modal con todo el detalle de la solicitud a la izquierda (#A81): viaje, datos corporativos y OT, pasajeros con su fecha de nacimiento, celular y número de pasaporte (si lo registró), hospedaje, observaciones y las imágenes de las opciones. A la derecha, el texto que escribió el usuario (“Opción A, categoría Económica…”) y el formulario. Ya no hace falta abrir la solicitud en otra pestaña.</li>
 <li>Escribe el costo de los tiquetes y, si aplica, el del hotel, en pesos, con o sin puntos de miles (<code>889.518</code> o <code>889518</code>). Bajo cada campo aparece cómo se va a registrar. Si no tiene costo (por ejemplo, un apartamento corporativo), escribe <code>0</code>; cualquier otro valor debe ser de al menos $10.000. La confirmación avisa si el total queda en $0.
 <ul>
 <li><strong>Compra prevista</strong> (#A82): la <strong>aerolínea</strong> (lista o “Otra…”) y el <strong>canal</strong>: <em>Aviatur</em>, <em>Directo</em> (con la aerolínea o, en solo hospedaje, con el hotel) u <em>Otra agencia</em>. Son obligatorios; en solo hospedaje no se pide aerolínea.</li>
@@ -507,6 +507,12 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 <p><strong>Nivel</strong> (#A138) — Operativo o Directivo (gerente, director o jefe de unidad), para separar las horas de cada nivel en la medición del uso. Al editar solo se guarda si lo cambias. El <strong>menú 19</strong> lo propone para quien no lo tiene.</p>
 </li>
 <li>
+<p><strong>Tipo de documento</strong> (#A141) — <em>Cédula de ciudadanía</em> o <em>Pasaporte (no tiene cédula colombiana)</em>. Con pasaporte, el campo de arriba pasa a llamarse «Número de pasaporte» y acepta letras: ese número es su documento en toda la plataforma (con él se busca en el formulario de solicitudes, y la solicitud dice «Pasaporte … · sin cédula colombiana»). Si alguien se registró con pasaporte y después saca la cédula de extranjería o la colombiana, se le cambia el tipo y el número aquí.</p>
+</li>
+<li>
+<p><strong>Número de pasaporte (opcional)</strong> (#A141) — Solo para quien tiene cédula. Lo ves en el detalle de cada solicitud, junto a la fecha de nacimiento y el celular, para comprar tiquetes internacionales sin pedírselo. El viajero también lo puede dar en el formulario de un viaje internacional (se guarda una sola vez); cuando renueve el pasaporte, se cambia aquí. Al editar, solo se guarda si lo tocas.</p>
+</li>
+<li>
 <p><strong>Unidad de negocio</strong> (#A135) — Lista con las unidades de «CDS vs UDEN». Al editar solo se guarda si la cambias; si la escrita en la hoja no es una de la lista, el formulario lo avisa en rojo. Vacía, el portal se la pregunta a la persona la primera vez que es primer pasajero.</p>
 </li>
 </ul>
@@ -522,7 +528,11 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 <tbody>
 <tr>
 <td>Cédula</td>
-<td>Solo dígitos. Cualquier letra/símbolo se filtra al escribir. Teclado numérico en móvil.</td>
+<td>Con <em>Cédula de ciudadanía</em>: solo dígitos; cualquier letra o símbolo se filtra al escribir y en el celular sale el teclado numérico. Con <em>Pasaporte</em>: letras y números en mayúsculas, de 5 a 20 (#A141).</td>
+</tr>
+<tr>
+<td>Número de pasaporte</td>
+<td>Opcional. Letras y números en mayúsculas, de 5 a 20.</td>
 </tr>
 <tr>
 <td>Nombre completo</td>
@@ -552,7 +562,7 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 <ul>
 <li><strong>Login</strong>: correo admin + PIN (mismo del portal). Rate-limit de 5 intentos por 15 min. La sesión queda recordada en ese navegador; <strong>Cerrar sesión</strong> está arriba a la derecha.</li>
 <li><strong>Crear usuario</strong> (lo que abre primero): el mismo formulario del sidebar, con autoaprobador, detector de duplicados (con «→ Ver / editar este usuario») y sugerencias del Maestro RH.</li>
-<li><strong>Usuarios</strong>: buscar (también por unidad), editar, eliminar, borrar PIN y limpiar pasaporte. La fecha de nacimiento y el celular de una persona se cargan al abrirla.</li>
+<li><strong>Usuarios</strong>: buscar (también por unidad), editar, eliminar, borrar PIN y limpiar pasaporte. La fecha de nacimiento, el celular y el número de pasaporte de una persona se cargan al abrirla.</li>
 <li><strong>Unidades</strong>: quién responde por cada unidad y, para Yurani y David, cambiarlo con las sugerencias.</li>
 <li><strong>Anomalías, Reemplazar</strong> (con «Reevaluar solicitudes pendientes»), <strong>Ed. Masiva</strong> y <strong>Duplicados</strong>, como en el sidebar.</li>
 </ul>
@@ -561,7 +571,7 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 <ul>
 <li>La URL es pública pero la página es inútil sin PIN.</li>
 <li>Cada acción pasa por una sola puerta del backend (<code>mobileAdmin_run</code>) que valida el token de sesión y confirma que el correo sea administrador antes de ejecutarse, y solo deja las funciones del sidebar. Sin auth válida, cualquier intento retorna error y la página vuelve al ingreso.</li>
-<li>La lista de usuarios llega sin fechas de nacimiento ni celulares: los de cada persona se piden al abrirla.</li>
+<li>La lista de usuarios llega sin fechas de nacimiento, celulares ni números de pasaporte: los de cada persona se piden al abrirla.</li>
 <li>Cambiar los responsables de una unidad lo decide el servidor con el correo de la sesión: solo Yurani y David.</li>
 <li>Si el admin es removido de <code>ANALYST_EMAILS</code> mientras tiene sesión activa, la siguiente llamada falla automáticamente y lo manda al login.</li>
 </ul>

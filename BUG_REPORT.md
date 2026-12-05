@@ -4715,3 +4715,68 @@ sabía si el viaje se le cobraba a un cliente.
 - `npm run verify` en verde.
 
 **Despliegue:** pegar `Code.gs` → versión nueva del web app, con #A139. No hay menú que correr. El frontend no cambia por esto.
+
+## **#A141 — Registrarse con pasaporte, y el número de pasaporte de quien tiene cédula**
+**Fecha:** 2026-12-04 · **Pedido por:** Laura, por David (*«hay usuarios que no tienen número de cédula porque son extranjeros, sino que
+tienen pasaporte… que todo funcionara igual… se indicaría que esa persona no tiene almacenado el número de cédula»*, y *«que una persona que
+tenga el número de cédula registrado también tenga su número de pasaporte… así como lo hemos hecho con la fecha de nacimiento»*)
+· **Estado:** en `main`, **pendiente de desplegar**.
+
+**Síntoma:** la plataforma solo aceptaba números en la cédula: el formulario, el sidebar y el servidor (`_sanitizeCedula_`) borraban las
+letras. Un extranjero sin cédula colombiana no se podía registrar con su pasaporte (las letras desaparecían), y el número de pasaporte de
+quien sí tiene cédula no se guardaba en ningún lado: Laura se lo tenía que pedir a cada viajero para comprar un tiquete internacional.
+
+**Causa raíz:** la cédula es la identidad de la persona en todo el sistema (columna A de USUARIOS, `CÉDULA PERSONA 1…5`, el aprobador de
+cada quien en la columna G, la carpeta de su pasaporte en Drive) y se normalizaba a solo dígitos en 26 lugares del servidor y 3 de la app.
+
+**Fix:**
+- **Un solo normalizador, con letras:** `_sanitizeCedula_` (y su gemelo `normalizeDocId`, `utils/document.ts`) deja mayúsculas, letras y
+  números. Con una cédula da lo mismo que antes: **ninguna cédula guardada tiene letras** (base del 1-dic: 1.530 en USUARIOS, 907 en
+  solicitudes), así que nada de lo que ya existe cambia.
+- **USUARIOS (por nombre, al final, se crean la primera vez):** `Tipo Documento` (`PASAPORTE`, vacía = cédula) y `Numero Pasaporte`
+  (opcional, de quien tiene cédula). Con pasaporte, la columna A **es** el pasaporte: todo lo demás (aprobador, directorio, carpeta del
+  pasaporte, «Mis aprobaciones») funciona igual.
+- **Gestión de Usuarios (sidebar y panel móvil):** «Tipo de documento» (*Cédula de ciudadanía* / *Pasaporte (no tiene cédula colombiana)*);
+  con pasaporte el campo acepta letras y se llama «Número de pasaporte». «Número de pasaporte (opcional)» para quien tiene cédula (al
+  editar, solo se guarda si se toca). El servidor valida: pasaporte de 5 a 20 letras y números con al menos un número; una cédula con letras
+  se rechaza. Un sidebar anterior (sin la clave `tipoDocumento`) sigue igual que antes.
+- **Formulario:** «Cédula o pasaporte». Un pasajero del directorio trae su tipo; un externo con letras es pasaporte, y uno solo con números
+  tiene la casilla «Es un pasaporte: el pasajero no tiene cédula colombiana». En un viaje **internacional**, a quien viaja con cédula y no
+  tiene el número guardado se le ofrece «Número de pasaporte» (**opcional**, como el celular): registrado → una vez en USUARIOS (nunca
+  reemplaza uno guardado; eso se hace en Gestión de Usuarios); externo → solo en la solicitud.
+- **La solicitud:** `TIPO DOCUMENTO PASAJEROS (JSON)` `{documento: "PASAPORTE"}` lo calcula el servidor (el de un registrado sale de USUARIOS,
+  nunca del navegador) y `PASAPORTES PASAJEROS (JSON)` guarda el de los externos con cédula. Un pasaporte va en una celda con formato de
+  texto (`_docIdNeedsText_`, en la solicitud y en la columna A de USUARIOS, como la fecha y el celular), para que Sheets no convierta
+  «0012345» ni «1E5» en número.
+- **Quién ve qué:** el rótulo «Pasaporte: AB123456 · sin cédula colombiana» lo ve cualquiera que vea la solicitud (detalle, correos, bloque
+  de pasaportes). El **número de pasaporte** de quien tiene cédula, **solo los administradores**, en el detalle junto a la fecha de
+  nacimiento y el celular (`getRequestById`, #A71). El directorio y `getBirthdateStatus` solo dicen el tipo y **si** lo tiene; la lista del
+  panel móvil no lo trae (se pide al abrir a la persona).
+- «Cambiar mi viaje» conserva el tipo de documento de cada pasajero en la solicitud del cambio.
+
+**Lo que no cubre:** solo cédula y pasaporte (una cédula de extranjería es numérica: hoy se registra como cédula; agregar el tipo es corto si
+se pide). Cambiar el documento de alguien que **aprueba** a otros no cambia la columna G de ellos, igual que cambiar una cédula hoy: se usa
+«Reemplazar». Las cargas de RR. HH. (menús 3, 7 y 8) siguen cruzando por cédula.
+
+**Verificado:**
+- `tools/check-document-rules.cjs` (nuevo, en `npm run verify`, 151 comprobaciones):
+  - los gemelos dan lo mismo y una cédula queda igual que con la regla de antes;
+  - corre `Code.gs` sobre una hoja sintética: crear, editar y listar usuarios con pasaporte, el directorio, el aprobador, la consulta del
+    formulario, el plan de la solicitud, que no se reemplace un número guardado, la fila de la solicitud y el detalle de administradores;
+  - el número nunca sale en el directorio, en la consulta del formulario, en la solicitud que recibe cualquiera ni en la lista móvil.
+- `tools/check-user-admin.cjs`: el detalle móvil trae el pasaporte y la lista no.
+- `npm run verify` en verde.
+- De punta a punta en `npm run prueba:local` (exportación del 1-dic, app de producción y `Code.gs` real):
+  - un usuario creado con pasaporte desde el panel móvil queda «PE0123456» en la columna A, sin apóstrofo; un pasaporte de 3 letras se rechaza;
+  - una solicitud internacional con ese usuario de primer pasajero (el formulario dice «Registrado con pasaporte»), un externo con letras, uno
+    solo con números con la casilla marcada y otro con cédula guarda los cuatro tipos bien;
+  - el número opcional de PRUEBA1 quedó una vez en USUARIOS; el detalle del administrador lo muestra y el del solicitante no lo trae.
+
+**Despliegue:**
+- **Primero** pegar `Code.gs` y `AdminSidebar.html` → versión nueva del web app. No hay menú que correr: las columnas se crean solas la
+  primera vez que hacen falta.
+- **Después** el push del frontend.
+- Las dos combinaciones funcionan:
+  - Con el servidor nuevo y la app de antes, el formulario sigue borrando letras y no ofrece el número: todo igual que hoy.
+  - Con la app nueva y el servidor de antes, no se ofrece el número (no llega `hasPassportNumber`), y un pasaporte con letras perdería las
+    letras en el servidor. Por eso, primero el servidor.

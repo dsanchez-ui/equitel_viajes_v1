@@ -87,7 +87,7 @@ Cuando el solicitante **es** un ejecutivo (CEO o CDS), su sola aprobación basta
 ### 3.2 Revisar selección y confirmar costos (PENDIENTE_CONFIRMACION_COSTO → PENDIENTE_APROBACION)
 
 1. Fila con status `PENDIENTE_CONFIRMACION_COSTO`
-2. **"Confirmar costos"** abre un modal con todo el detalle de la solicitud a la izquierda (#A81): viaje, datos corporativos y OT, pasajeros con su fecha de nacimiento y celular, hospedaje, observaciones y las imágenes de las opciones. A la derecha, el texto que escribió el usuario ("Opción A, categoría Económica…") y el formulario. Ya no hace falta abrir la solicitud en otra pestaña.
+2. **"Confirmar costos"** abre un modal con todo el detalle de la solicitud a la izquierda (#A81): viaje, datos corporativos y OT, pasajeros con su fecha de nacimiento, celular y número de pasaporte (si lo registró), hospedaje, observaciones y las imágenes de las opciones. A la derecha, el texto que escribió el usuario ("Opción A, categoría Económica…") y el formulario. Ya no hace falta abrir la solicitud en otra pestaña.
 3. Escribe el costo de los tiquetes y, si aplica, el del hotel, en pesos, con o sin puntos de miles (`889.518` o `889518`). Bajo cada campo aparece cómo se va a registrar. Si no tiene costo (por ejemplo, un apartamento corporativo), escribe `0`; cualquier otro valor debe ser de al menos $10.000. La confirmación avisa si el total queda en $0.
    - **Compra prevista** (#A82): la **aerolínea** (lista o "Otra…") y el **canal**: *Aviatur*, *Directo* (con la aerolínea o, en solo hospedaje, con el hotel) u *Otra agencia*. Son obligatorios; en solo hospedaje no se pide aerolínea.
    - **Regreso con otra aerolínea** (#A85): si la ida es con una aerolínea y el regreso con otra (por ejemplo, LATAM de ida y Avianca de regreso), marca *"El regreso es con otra aerolínea"* y elige la del regreso. Solo aparece en viajes con regreso.
@@ -361,6 +361,10 @@ El formulario tiene tres ayudas integradas para evitar errores típicos al gesti
 
 - **Nivel** (#A138) — Operativo o Directivo (gerente, director o jefe de unidad), para separar las horas de cada nivel en la medición del uso. Al editar solo se guarda si lo cambias. El **menú 19** lo propone para quien no lo tiene.
 
+- **Tipo de documento** (#A141) — *Cédula de ciudadanía* o *Pasaporte (no tiene cédula colombiana)*. Con pasaporte, el campo de arriba pasa a llamarse «Número de pasaporte» y acepta letras: ese número es su documento en toda la plataforma (con él se busca en el formulario de solicitudes, y la solicitud dice «Pasaporte … · sin cédula colombiana»). Si alguien se registró con pasaporte y después saca la cédula de extranjería o la colombiana, se le cambia el tipo y el número aquí.
+
+- **Número de pasaporte (opcional)** (#A141) — Solo para quien tiene cédula. Lo ves en el detalle de cada solicitud, junto a la fecha de nacimiento y el celular, para comprar tiquetes internacionales sin pedírselo. El viajero también lo puede dar en el formulario de un viaje internacional (se guarda una sola vez); cuando renueve el pasaporte, se cambia aquí. Al editar, solo se guarda si lo tocas.
+
 - **Unidad de negocio** (#A135) — Lista con las unidades de «CDS vs UDEN». Al editar solo se guarda si la cambias; si la escrita en la hoja no es una de la lista, el formulario lo avisa en rojo. Vacía, el portal se la pregunta a la persona la primera vez que es primer pasajero.
 ## 6. Validaciones en los formularios
 
@@ -368,7 +372,8 @@ Tanto el sidebar como el panel móvil (§7) aplican validaciones "en vivo" mient
 
 | Campo | Restricción |
 |---|---|
-| Cédula | Solo dígitos. Cualquier letra/símbolo se filtra al escribir. Teclado numérico en móvil. |
+| Cédula | Con *Cédula de ciudadanía*: solo dígitos; cualquier letra o símbolo se filtra al escribir y en el celular sale el teclado numérico. Con *Pasaporte*: letras y números en mayúsculas, de 5 a 20 (#A141). |
+| Número de pasaporte | Opcional. Letras y números en mayúsculas, de 5 a 20. |
 | Nombre completo | Auto-UPPERCASE mientras se escribe. Se preservan tildes y Ñ (ej: `CÓRDOBA`, `ZUÑIGA`). |
 | Correo | Auto-lowercase. Espacios removidos. Validación de formato `algo@algo.algo` antes de enviar. |
 | Centro de costo | Solo dígitos. Teclado numérico en móvil. |
@@ -396,7 +401,7 @@ Con un enlace propio del panel, que pide quien administra el sistema (dsanchez@e
 
 - **Login**: correo admin + PIN (mismo del portal). Rate-limit de 5 intentos por 15 min. La sesión queda recordada en ese navegador; **Cerrar sesión** está arriba a la derecha.
 - **Crear usuario** (lo que abre primero): el mismo formulario del sidebar, con autoaprobador, detector de duplicados (con «→ Ver / editar este usuario») y sugerencias del Maestro RH.
-- **Usuarios**: buscar (también por unidad), editar, eliminar, borrar PIN y limpiar pasaporte. La fecha de nacimiento y el celular de una persona se cargan al abrirla.
+- **Usuarios**: buscar (también por unidad), editar, eliminar, borrar PIN y limpiar pasaporte. La fecha de nacimiento, el celular y el número de pasaporte de una persona se cargan al abrirla.
 - **Unidades**: quién responde por cada unidad y, para Yurani y David, cambiarlo con las sugerencias.
 - **Anomalías, Reemplazar** (con «Reevaluar solicitudes pendientes»), **Ed. Masiva** y **Duplicados**, como en el sidebar.
 
@@ -406,7 +411,7 @@ No incluye lo que no es de usuarios: reorganizar la base principal ni ver métri
 
 - La URL es pública pero la página es inútil sin PIN.
 - Cada acción pasa por una sola puerta del backend (`mobileAdmin_run`) que valida el token de sesión y confirma que el correo sea administrador antes de ejecutarse, y solo deja las funciones del sidebar. Sin auth válida, cualquier intento retorna error y la página vuelve al ingreso.
-- La lista de usuarios llega sin fechas de nacimiento ni celulares: los de cada persona se piden al abrirla.
+- La lista de usuarios llega sin fechas de nacimiento, celulares ni números de pasaporte: los de cada persona se piden al abrirla.
 - Cambiar los responsables de una unidad lo decide el servidor con el correo de la sesión: solo Yurani y David.
 - Si el admin es removido de `ANALYST_EMAILS` mientras tiene sesión activa, la siguiente llamada falla automáticamente y lo manda al login.
 

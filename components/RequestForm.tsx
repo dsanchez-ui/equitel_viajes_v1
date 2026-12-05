@@ -12,6 +12,7 @@ import { validateWorkOrder, WORK_ORDER_PLACEHOLDER } from '../utils/workOrder';
 import { validateBirthdate, todayIsoLocal } from '../utils/birthdate';
 import { noteStopped } from '../utils/workTime';
 import { validateOptionalPhone } from '../utils/phone';
+import { normalizeDocId, docIdHasLetters, validateOptionalPassport, passengerDocType, docTypeLabel } from '../utils/document';
 import { planCharge, responsibleFor, matchUnit, unitKey, isRealUnit } from '../utils/otherUnit';
 // #A96: import ESTÁTICO a propósito. Antes se cargaba bajo demanda (import()) y cada
 // publicación le cambiaba el nombre al archivo: quien tenía la app abierta desde antes
@@ -379,7 +380,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
 
     // 1. Area approver(s) from the first passenger's integrant lookup
     if (passengers.length > 0 && passengers[0].idNumber) {
-      const p1 = integrantes.find(i => i.idNumber === passengers[0].idNumber);
+      const p1 = integrantes.find(i => normalizeDocId(i.idNumber) === normalizeDocId(passengers[0].idNumber));
       if (p1 && p1.approverEmail) {
         const lower = p1.approverEmail.toLowerCase().trim();
         if (lower && !map.has(lower)) {
@@ -465,7 +466,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
   // guarda en USUARIOS al crear la solicitud y después no se cambia). Si son distintas, el viaje se carga a otra
   // unidad y la aprueba también su responsable. El servidor vuelve a decidir todo al crear la solicitud.
   const firstPassenger = useMemo(
-    () => (passengers[0]?.idNumber ? integrantes.find(i => i.idNumber === passengers[0].idNumber) : undefined),
+    () => (passengers[0]?.idNumber ? integrantes.find(i => normalizeDocId(i.idNumber) === normalizeDocId(passengers[0].idNumber)) : undefined),
     [passengers, integrantes]
   );
   const registeredUnit = ouOn && firstPassenger?.businessUnit ? matchUnit(firstPassenger.businessUnit, availableBusinessUnits) : '';
@@ -628,12 +629,12 @@ export const RequestForm: React.FC<RequestFormProps> = ({
   const [passportError, setPassportError] = useState<string | null>(null);
   const [passportModal, setPassportModal] = useState<{ cedula: string; nombre: string; isReplace: boolean } | null>(null);
 
-  // Cédulas únicas SANITIZADAS (solo dígitos) — debe coincidir con
-  // `_sanitizeCedula_` del backend para que las keys del mapa
-  // `passportStatuses` matcheen. Si esto no se sanitizara, una cédula
-  // "1.234.567" enviada con puntos resultaría en lookup contra "1234567"
-  // y el panel mostraría siempre "falta pasaporte".
-  const sanitizeCedulaClient = (raw: string): string => String(raw || '').replace(/\D+/g, '').substring(0, 30);
+  // Documentos únicos NORMALIZADOS — debe coincidir con `_sanitizeCedula_` del
+  // backend para que las keys del mapa `passportStatuses` matcheen. Si esto no se
+  // normalizara, una cédula "1.234.567" enviada con puntos resultaría en lookup
+  // contra "1234567" y el panel mostraría siempre "falta pasaporte". Desde #A141
+  // un pasaporte conserva sus letras (en mayúsculas); una cédula queda igual.
+  const sanitizeCedulaClient = (raw: string): string => normalizeDocId(raw);
   const passengerCedulas = useMemo(() => {
     const set: Record<string, boolean> = {};
     const out: string[] = [];
@@ -762,6 +763,19 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     return !(s.registered && s.hasPhone);
   };
 
+  // NÚMERO DE PASAPORTE (#A141): OPCIONAL, solo en viajes internacionales (vuelos), a quien
+  // viaja con cédula y aún no lo tiene guardado. Registrado → una vez en USUARIOS; externo →
+  // solo en esta solicitud. Solo lo ve el área de compras. Se ofrece solo si el servidor
+  // informa `hasPassportNumber` (uno anterior no lo guardaría).
+  const [passengerPassports, setPassengerPassports] = useState<Record<string, string>>({});
+  const passportNumberOffered = (p: Passenger, key: string): boolean => {
+    if (!isInternational || isHotelOnly || !key || birthdateFetchFailed) return false;
+    if (passengerDocType(p) === 'PASAPORTE') return false;
+    const s = birthdateStatuses[key];
+    if (!s || s.hasPassportNumber === undefined || s.docType === 'PASAPORTE') return false;
+    return !(s.registered && s.hasPassportNumber);
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     let finalValue = value;
@@ -789,7 +803,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     if (field === 'name') {
       finalValue = value.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z\s]/g, "");
     } else if (field === 'idNumber') {
-      finalValue = value.replace(/[^0-9]/g, "");
+      // #A141: cédula (solo números) o pasaporte (letras y números), en mayúsculas.
+      finalValue = normalizeDocId(value);
     }
 
     const newPassengers = [...passengers];
@@ -799,14 +814,26 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       if (!finalValue) {
         newPassengers[index].name = '';
         newPassengers[index].email = '';
+        delete newPassengers[index].idType;
       } else {
-        const found = integrantes.find(i => i.idNumber === finalValue);
+        const found = integrantes.find(i => normalizeDocId(i.idNumber) === finalValue);
         if (found) {
           // Match en directorio: sobrescribe con datos oficiales (el usuario
           // eligió a esa persona, el directorio es la fuente de verdad).
           newPassengers[index].name = found.name;
           newPassengers[index].email = found.email;
-        } else if (index === 0) {
+          // #A141: el tipo de documento lo dice el directorio (el servidor también lo toma de USUARIOS).
+          if (found.idType === 'PASAPORTE') newPassengers[index].idType = 'PASAPORTE';
+          else delete newPassengers[index].idType;
+        } else if (docIdHasLetters(finalValue)) {
+          // #A141: un documento con letras solo puede ser un pasaporte. Uno solo con números
+          // conserva lo que se marcó en la casilla «Es un pasaporte».
+          newPassengers[index].idType = 'PASAPORTE';
+        } else if (docIdHasLetters(passengers[index]?.idNumber) || integrantes.some(i => normalizeDocId(i.idNumber) === normalizeDocId(passengers[index]?.idNumber))) {
+          // Se borraron las letras, o venía de una persona del directorio: la casilla arranca sin marcar.
+          delete newPassengers[index].idType;
+        }
+        if (!found && index === 0) {
           // Pasajero 1 DEBE venir del directorio (determina el aprobador de área).
           // Si la cédula no matchea, se limpia para forzar corrección + Phase C
           // bloquea submit con banner rojo.
@@ -884,7 +911,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     }
   }, [requiresHotel, tripType, manualNights, formData.departureDate, formData.returnDate, isHotelOnly]);
 
-  const isPassengerInDb = (idNumber: string) => integrantes.some(i => i.idNumber === idNumber);
+  const isPassengerInDb = (idNumber: string) => { const k = normalizeDocId(idNumber); return !!k && integrantes.some(i => normalizeDocId(i.idNumber) === k); };
 
   // El primer pasajero DEBE estar en el directorio: de él se deriva el
   // aprobador de área. Si no existe, el backend queda con approverEmail='Por
@@ -985,7 +1012,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     let approverName = 'Por Definir';
     let approverEmail = 'Por Definir';
     if (passengers.length > 0 && passengers[0].idNumber) {
-      const p1 = integrantes.find(i => i.idNumber === passengers[0].idNumber);
+      const p1 = integrantes.find(i => normalizeDocId(i.idNumber) === normalizeDocId(passengers[0].idNumber));
       if (p1) {
         approverName = p1.approverName;
         approverEmail = p1.approverEmail;
@@ -1219,7 +1246,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         if (birthdateNeeded(key) !== true) return;
         const check = validateBirthdate(passengerBirthdates[key], todayIso);
         if (check.ok) birthdatesPayload[key] = check.value;
-        else birthProblems.push(`${(p.name || '').trim() || `Pasajero ${idx + 1}`} — CC ${key}: ${check.error}`);
+        else birthProblems.push(`${(p.name || '').trim() || `Pasajero ${idx + 1}`} — ${docTypeLabel(passengerDocType(p))} ${key}: ${check.error}`);
       });
       if (birthProblems.length > 0) {
         noteStopped('nacimiento'); // #A138: dato que el formulario no dejó pasar
@@ -1238,12 +1265,39 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       seenPhone[key] = true;
       if (phoneOffered(key) !== true) return;
       const check = validateOptionalPhone(passengerPhones[key]);
-      if (!check.ok) phoneProblems.push(`${(p.name || '').trim() || `Pasajero ${idx + 1}`} — CC ${key}: ${check.error}`);
+      if (!check.ok) phoneProblems.push(`${(p.name || '').trim() || `Pasajero ${idx + 1}`} — ${docTypeLabel(passengerDocType(p))} ${key}: ${check.error}`);
       else if (check.value) phonesPayload[key] = check.value;
     });
     if (phoneProblems.length > 0) {
       noteStopped('celular'); // #A138: dato que el formulario no dejó pasar
       alert('Revise el celular de algunos pasajeros. Es opcional: puede corregirlo o dejarlo vacío.\n\n' + phoneProblems.join('\n'));
+      return;
+    }
+    // GUARD (#A141): el pasaporte de un pasajero externo que viaja con él (el documento) debe
+    // ser válido; el número de pasaporte OPCIONAL de quien tiene cédula, si se escribe, también.
+    const passportsPayload: Record<string, string> = {};
+    const passportProblems: string[] = [];
+    const seenPassport: Record<string, boolean> = {};
+    passengers.forEach((p, idx) => {
+      const key = sanitizeCedulaClient(p.idNumber);
+      if (!key || seenPassport[key]) return;
+      seenPassport[key] = true;
+      const who = `${(p.name || '').trim() || `Pasajero ${idx + 1}`} — ${docTypeLabel(passengerDocType(p))} ${key}`;
+      if (passengerDocType(p) === 'PASAPORTE') {
+        if (!isPassengerInDb(p.idNumber)) {
+          const docCheck = validateOptionalPassport(key);
+          if (!docCheck.ok) passportProblems.push(`${who}: ${docCheck.error}`);
+        }
+        return;
+      }
+      if (!passportNumberOffered(p, key)) return;
+      const check = validateOptionalPassport(passengerPassports[key]);
+      if (!check.ok) passportProblems.push(`${who}: ${check.error} Es opcional: puede corregirlo o dejarlo vacío.`);
+      else if (check.value) passportsPayload[key] = check.value;
+    });
+    if (passportProblems.length > 0) {
+      noteStopped('pasaporte'); // #A138: dato que el formulario no dejó pasar
+      alert('Revise el número de pasaporte de algunos pasajeros:\n\n' + passportProblems.join('\n'));
       return;
     }
     // Fecha de retorno obligatoria para round-trip y hotel-only (check-out)
@@ -1410,6 +1464,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             passengers,
             passengerBirthdates: birthdatesPayload,
             passengerPhones: phonesPayload,
+            // #A141: números de pasaporte opcionales que se escribieron (la clave presente = formulario nuevo).
+            passengerPassports: passportsPayload,
             checkedBaggage,
             requiresHotel: leg.requiresHotel,
             hotelName: leg.requiresHotel ? leg.hotelName : '',
@@ -1467,6 +1523,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         passengerBirthdates: isHotelOnly ? undefined : birthdatesPayload,
         // Celulares opcionales (#A75), también en solo hospedaje: solo los que se escribieron.
         passengerPhones: phonesPayload,
+        // #A141: números de pasaporte opcionales que se escribieron (viajes internacionales).
+        passengerPassports: passportsPayload,
         // #A95: solo vuelos; que la clave venga le dice al servidor que el formulario ya la pregunta.
         checkedBaggage: isHotelOnly ? undefined : checkedBaggage,
         requiresHotel: isHotelOnly ? true : requiresHotel,
@@ -1739,12 +1797,23 @@ export const RequestForm: React.FC<RequestFormProps> = ({
               const phoneValue = passengerPhones[birthKey] || '';
               const phoneCheck = phoneValue ? validateOptionalPhone(phoneValue) : null;
               const phoneShowError = !!phoneCheck && !phoneCheck.ok && phoneValue.replace(/\D/g, '').length >= 10;
+              // #A141: tipo de documento y número de pasaporte opcional (internacional, con cédula).
+              const docType = passengerDocType(p);
+              const showPassportNumber = !firstPassengerMissing && passportNumberOffered(p, birthKey);
+              const passportValue = passengerPassports[birthKey] || '';
+              const passportCheck = passportValue ? validateOptionalPassport(passportValue) : null;
+              const passportShowError = !!passportCheck && !passportCheck.ok && normalizeDocId(passportValue).length >= 5;
+              // Externo con pasaporte: su documento debe ser un pasaporte válido (se avisa desde 5 caracteres).
+              const externalPassportCheck = allowManual && docType === 'PASAPORTE' && birthKey.length >= 5 ? validateOptionalPassport(birthKey) : null;
               return (
               <div key={idx} className="flex flex-col gap-3 bg-gray-50 p-4 rounded-md">
                 <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-end">
                   <div className="flex-1 w-full sm:w-auto">
-                    <label className="block text-xs font-medium text-gray-500">Cédula *</label>
-                    <input type="text" required className="mt-1 block w-full bg-white rounded-md border-gray-300 shadow-sm focus:border-brand-red focus:ring-brand-red sm:text-sm border p-2 text-gray-900" value={p.idNumber} onChange={(e) => handlePassengerChange(idx, 'idNumber', e.target.value)} />
+                    <label className="block text-xs font-medium text-gray-500">Cédula o pasaporte *</label>
+                    <input type="text" required autoComplete="off" maxLength={30} data-doc-input={idx} className="mt-1 block w-full bg-white rounded-md border-gray-300 shadow-sm focus:border-brand-red focus:ring-brand-red sm:text-sm border p-2 text-gray-900 uppercase" value={p.idNumber} onChange={(e) => handlePassengerChange(idx, 'idNumber', e.target.value)} />
+                    {inDb && docType === 'PASAPORTE' && (
+                      <p className="text-[11px] text-gray-500 mt-1" data-doc-registered-passport>🛂 Registrado con pasaporte (no tiene cédula colombiana).</p>
+                    )}
                   </div>
                   <div className="flex-1 w-full sm:w-auto">
                     <label className="block text-xs font-medium text-gray-500">Nombre *</label>
@@ -1768,8 +1837,36 @@ export const RequestForm: React.FC<RequestFormProps> = ({
                         placeholder="externo@ejemplo.com"
                       />
                       <p className="text-[11px] text-amber-700 mt-1">
-                        Esta cédula no está en el directorio. Escriba manualmente el nombre y correo (si aplica) del pasajero externo.
+                        Este documento no está en el directorio. Escriba manualmente el nombre y correo (si aplica) del pasajero externo.
                       </p>
+                    </div>
+                    <div className="flex-1">
+                      {/* #A141: un documento con letras ya es un pasaporte; uno solo con números puede serlo. */}
+                      {docIdHasLetters(p.idNumber) ? (
+                        <p className="text-[11px] text-gray-600 mt-5" data-doc-external-passport>
+                          🛂 Se registra como <strong>pasaporte</strong> (tiene letras: ninguna cédula colombiana las tiene).
+                        </p>
+                      ) : (
+                        <label className="flex items-start gap-2 mt-5 text-xs text-gray-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            data-doc-passport-check={idx}
+                            className="mt-0.5"
+                            checked={docType === 'PASAPORTE'}
+                            onChange={(e) => {
+                              const next = [...passengers];
+                              next[idx] = { ...next[idx] };
+                              if (e.target.checked) next[idx].idType = 'PASAPORTE';
+                              else delete next[idx].idType;
+                              setPassengers(next);
+                            }}
+                          />
+                          <span>Es un <strong>pasaporte</strong>: el pasajero no tiene cédula colombiana.</span>
+                        </label>
+                      )}
+                      {externalPassportCheck && !externalPassportCheck.ok && (
+                        <p className="text-[11px] text-red-600 mt-1">{externalPassportCheck.error}</p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1870,10 +1967,40 @@ export const RequestForm: React.FC<RequestFormProps> = ({
                     </p>
                   </div>
                 )}
+                {showPassportNumber && (
+                  <div className="rounded-md border border-gray-200 bg-white p-3">
+                    <label className="block text-xs font-medium text-gray-700">
+                      🛂 Número de pasaporte de {(p.name || '').trim() || `el pasajero ${idx + 1}`}{' '}
+                      <span className="font-normal text-gray-500">(opcional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      maxLength={30}
+                      placeholder="AB123456"
+                      data-passport-for={birthKey}
+                      className="mt-1 block w-full sm:w-56 bg-white rounded-md border-gray-300 shadow-sm focus:border-brand-red focus:ring-brand-red sm:text-sm border p-2 text-gray-900 uppercase"
+                      value={passportValue}
+                      onChange={(e) => {
+                        const v = normalizeDocId(e.target.value);
+                        setPassengerPassports(prev => ({ ...prev, [birthKey]: v }));
+                      }}
+                    />
+                    {passportShowError && passportCheck && (
+                      <p className="text-[11px] text-red-600 mt-1">{passportCheck.error}</p>
+                    )}
+                    <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                      Así el área de compras no tiene que pedírselo para comprar el tiquete. Solo lo ve el área de compras.{' '}
+                      {birthRegistered
+                        ? 'Se guarda una sola vez en su perfil.'
+                        : 'Como este pasajero no está registrado en el sistema, se guarda solo en esta solicitud.'}
+                    </p>
+                  </div>
+                )}
                 {firstPassengerMissing && integrantes.length > 0 && (
                   <div className="rounded-md border border-red-300 bg-red-50 p-3">
                     <p className="text-xs text-red-800 font-semibold">
-                      ⚠️ Cédula no encontrada en el directorio.
+                      ⚠️ Cédula o pasaporte no encontrado en el directorio.
                     </p>
                     <p className="text-[11px] text-red-700 mt-1 leading-relaxed">
                       El primer pasajero debe estar registrado — de su ficha se toma el aprobador
@@ -1930,7 +2057,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
                 if (!cedulaKey) {
                   return (
                     <div key={`pass-${idx}`} className="bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-500">
-                      Pasajero {idx + 1}: complete la cédula primero para verificar el pasaporte.
+                      Pasajero {idx + 1}: complete la cédula o el pasaporte primero para verificar el pasaporte.
                     </div>
                   );
                 }
@@ -1952,7 +2079,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
                     <div key={`pass-${idx}`} className="bg-green-50 border border-green-200 rounded px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                       <div className="text-xs text-green-800">
                         <span className="font-bold">✓ {nombre || `pasajero ${idx + 1}`}</span>
-                        <span className="text-green-700"> — CC {cedulaDisplay} — pasaporte cargado el {fechaTxt}</span>
+                        <span className="text-green-700"> — {docTypeLabel(passengerDocType(p))} {cedulaDisplay} — pasaporte cargado el {fechaTxt}</span>
                         {status?.source === 'DRIVE' && (
                           <span className="ml-2 text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded">Encontrado en cargas previas</span>
                         )}
@@ -1983,7 +2110,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
                   <div key={`pass-${idx}`} className="bg-red-50 border border-red-300 rounded px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                     <div className="text-xs text-red-800">
                       <span className="font-bold">✗ {nombre || `pasajero ${idx + 1}`}</span>
-                      <span className="text-red-700"> — CC {cedulaDisplay} — falta cargar pasaporte</span>
+                      <span className="text-red-700"> — {docTypeLabel(passengerDocType(p))} {cedulaDisplay} — falta cargar pasaporte</span>
                     </div>
                     <button
                       type="button"

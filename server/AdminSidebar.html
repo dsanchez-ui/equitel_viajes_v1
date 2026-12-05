@@ -700,8 +700,16 @@
       <h3 id="formTitle">Nuevo usuario</h3>
       <div class="form">
         <div class="field">
-          <label>Cédula *</label>
-          <input type="text" id="f_cedula" placeholder="Ej: 1234567890" />
+          <label for="f_tipoDoc">Tipo de documento *</label>
+          <select id="f_tipoDoc">
+            <option value="CC">Cédula de ciudadanía</option>
+            <option value="PASAPORTE">Pasaporte (no tiene cédula colombiana)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label id="lbl_cedula" for="f_cedula">Cédula *</label>
+          <input type="text" id="f_cedula" placeholder="Ej: 1234567890" autocomplete="off" />
+          <div id="help_cedula" class="help-text" style="display:none">El número de pasaporte, como aparece en él (letras y números). Queda como su documento en toda la plataforma.</div>
           <div id="dupe_cedula" class="dupe-alert"></div>
         </div>
         <div class="field">
@@ -719,6 +727,11 @@
           <label>Celular (opcional)</label>
           <input type="tel" id="f_celular" placeholder="Ej: 300 123 4567" inputmode="tel" autocomplete="off" maxlength="20" />
           <div id="help_celular" class="help-text">Para que el área de compras pueda contactar al usuario si surge algo con un viaje. 10 dígitos.</div>
+        </div>
+        <div class="field" id="field_pasaporte">
+          <label for="f_pasaporte">Número de pasaporte (opcional)</label>
+          <input type="text" id="f_pasaporte" placeholder="Ej: AB123456" autocomplete="off" maxlength="30" />
+          <div id="help_pasaporte" class="help-text">Para comprar tiquetes internacionales sin tener que pedírselo. Solo lo ve el área de compras. De 5 a 20 letras y números.</div>
         </div>
         <div class="field">
           <label>Correo *</label>
@@ -990,6 +1003,7 @@
     var fechaNacDirty = false;
     // true cuando el administrador tocó el campo de celular (#A75).
     var celularDirty = false;
+    var pasaporteDirty = false; // #A141: al editar, el número de pasaporte solo se envía si se tocó
     var catalogo = [];
     var sedes = [];
     var empresas = [];
@@ -1139,6 +1153,13 @@
       document.getElementById('f_fechaNac').addEventListener('change', function() { fechaNacDirty = true; });
       // Igual con el celular: al editar solo se envía si se tocó.
       document.getElementById('f_celular').addEventListener('input', function() { celularDirty = true; });
+      // #A141: tipo de documento y número de pasaporte.
+      document.getElementById('f_tipoDoc').addEventListener('change', function() { applyDocType(true); checkDuplicates(); });
+      document.getElementById('f_pasaporte').addEventListener('input', function(e) {
+        pasaporteDirty = true;
+        var cleaned = normalizeDocId(e.target.value);
+        if (cleaned !== e.target.value) e.target.value = cleaned;
+      });
       // Y con la unidad de negocio (#A135).
       document.getElementById('f_unidad').addEventListener('change', function() { unidadDirty = true; });
       document.getElementById('f_nivel').addEventListener('change', function() { nivelDirty = true; }); // #A138
@@ -1168,7 +1189,7 @@
       // Validaciones de input — fuerzan formato mientras escribes:
       // Cédula y Centro de Costo: solo dígitos. Nombre: UPPERCASE auto
       // (preserva tildes/Ñ). Correo: lowercase auto.
-      attachDigitsOnly('f_cedula');
+      attachDocIdInput('f_cedula'); // #A141: números (cédula) o letras y números (pasaporte)
       attachDigitsOnly('f_cc');
       attachUpperCase('f_nombre');
       attachLowerCase('f_correo');
@@ -1388,7 +1409,7 @@
         }
         html += '<div class="list-item" data-cedula="' + escapeAttr(u.cedula) + '">'
           + '<div class="name">' + escapeHtml(u.nombre) + passBadge + '</div>'
-          + '<div class="meta">' + escapeHtml(u.cedula) + ' · ' + escapeHtml(u.correo) + '</div>'
+          + '<div class="meta">' + escapeHtml(docDisplay(u)) + ' · ' + escapeHtml(u.correo) + '</div>'
           + '<div class="meta">' + (u.unidadNegocio ? escapeHtml(u.unidadNegocio) : '<span style="color:#b45309;">Sin unidad de negocio</span>') + '</div>'
           + '</div>';
       });
@@ -1461,7 +1482,11 @@
         btnClearPassport.style.display = 'none';
       }
 
+      document.getElementById('f_tipoDoc').value = u.tipoDocumento === 'PASAPORTE' ? 'PASAPORTE' : 'CC';
+      applyDocType(false);
       document.getElementById('f_cedula').value = u.cedula;
+      document.getElementById('f_pasaporte').value = u.pasaporte || '';
+      pasaporteDirty = false;
       document.getElementById('f_nombre').value = u.nombre;
       document.getElementById('f_correo').value = u.correo;
       document.getElementById('f_empresa').value = u.empresa || '';
@@ -1654,6 +1679,8 @@
           if (currentEditing !== cedula) return;
           prepareFechaNacField(d && d.fechaNacimiento, false);
           prepareCelularField(d && d.celular);
+          document.getElementById('f_pasaporte').value = (d && d.pasaporte) || '';
+          pasaporteDirty = false;
           setDetailLoading(false);
         })
         .withFailureHandler(function(err) {
@@ -1665,7 +1692,7 @@
     }
 
     function setDetailLoading(loading) {
-      ['f_fechaNac', 'f_fechaNac_dmy', 'f_celular'].forEach(function(id) {
+      ['f_fechaNac', 'f_fechaNac_dmy', 'f_celular', 'f_pasaporte'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.disabled = !!loading;
       });
@@ -1678,9 +1705,12 @@
     }
 
     function clearForm() {
-      ['f_cedula', 'f_nombre', 'f_correo', 'f_cc'].forEach(function(id) {
+      ['f_cedula', 'f_nombre', 'f_correo', 'f_cc', 'f_pasaporte'].forEach(function(id) {
         document.getElementById(id).value = '';
       });
+      document.getElementById('f_tipoDoc').value = 'CC';
+      applyDocType(false);
+      pasaporteDirty = false;
       setDetailLoading(false);
       prepareFechaNacField('', true);
       prepareCelularField('');
@@ -1723,7 +1753,7 @@
 
     function saveForm() {
       // Normalizar por si el usuario pegó algo que no pasó por los handlers oninput
-      var cedulaRaw = document.getElementById('f_cedula').value.replace(/\D+/g, '').trim();
+      var cedulaRaw = cleanDocIdValue(document.getElementById('f_cedula').value).trim(); // #A141
       var nombreRaw = document.getElementById('f_nombre').value.toUpperCase().trim();
       var correoRaw = document.getElementById('f_correo').value.toLowerCase().replace(/\s+/g, '').trim();
       var ccRaw = document.getElementById('f_cc').value.replace(/\D+/g, '').trim();
@@ -1735,7 +1765,19 @@
       document.getElementById('f_cc').value = ccRaw;
 
       // Validaciones explícitas
-      if (!cedulaRaw) { showStatus('La cédula es obligatoria y debe ser numérica.', 'error'); return; }
+      if (!cedulaRaw) {
+        showStatus(isPassportDocType() ? 'El número de pasaporte es obligatorio.' : 'La cédula es obligatoria y debe ser numérica.', 'error');
+        return;
+      }
+      if (isPassportDocType() && (cedulaRaw.length < 5 || cedulaRaw.length > 20 || !/[0-9]/.test(cedulaRaw))) {
+        showStatus('El número de pasaporte debe tener de 5 a 20 letras y números, como aparece en el pasaporte.', 'error');
+        return;
+      }
+      var pasaporteRaw = normalizeDocId(document.getElementById('f_pasaporte').value);
+      if (!isPassportDocType() && pasaporteRaw && (pasaporteRaw.length < 5 || pasaporteRaw.length > 20 || !/[0-9]/.test(pasaporteRaw))) {
+        showStatus('El número de pasaporte debe tener de 5 a 20 letras y números. Es opcional: corríjalo o bórrelo.', 'error');
+        return;
+      }
       if (!nombreRaw) { showStatus('El nombre es obligatorio.', 'error'); return; }
       if (!correoRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoRaw)) {
         showStatus('El correo no tiene un formato válido.', 'error');
@@ -1763,6 +1805,8 @@
 
       var data = {
         cedula: cedulaRaw,
+        // #A141: siempre se envía; el servidor valida el documento según el tipo.
+        tipoDocumento: isPassportDocType() ? 'PASAPORTE' : 'CC',
         nombre: nombreRaw,
         correo: correoRaw,
         empresa: document.getElementById('f_empresa').value,
@@ -1783,6 +1827,8 @@
       // Nivel (#A138): misma regla.
       var nivelRaw = document.getElementById('f_nivel').value;
       if (currentEditing ? nivelDirty : !!nivelRaw) data.nivel = nivelRaw;
+      // Número de pasaporte (#A141, opcional, solo con cédula): al crear, si se escribió; al editar, si se tocó.
+      if (!isPassportDocType() && (currentEditing ? pasaporteDirty : !!pasaporteRaw)) data.pasaporte = pasaporteRaw;
 
       // Auto-completar cédula+correo desde catálogo si están vacíos
       if (data.nombre) {
@@ -1935,17 +1981,17 @@
     // (homónimos legítimos son posibles). Excluye al usuario actualmente en
     // edición para no falsear alertas al editar uno existente.
     function checkDuplicates() {
-      var cedula = String(document.getElementById('f_cedula').value || '').replace(/\D+/g, '').trim();
+      var cedula = cleanDocIdValue(document.getElementById('f_cedula').value || '').trim(); // #A141
       var correo = String(document.getElementById('f_correo').value || '').toLowerCase().trim();
       var nombre = String(document.getElementById('f_nombre').value || '').toUpperCase().trim();
 
       var others = allUsers.filter(function(u) { return u.cedula !== currentEditing; });
 
-      var matchCed = cedula ? others.find(function(u) { return u.cedula === cedula; }) : null;
+      var matchCed = cedula ? others.find(function(u) { return normalizeDocId(u.cedula) === normalizeDocId(cedula); }) : null;
       var matchEmail = correo ? others.find(function(u) { return u.correo === correo; }) : null;
       var matchNombre = nombre ? others.find(function(u) { return u.nombre.toUpperCase() === nombre; }) : null;
 
-      renderDupeAlert('dupe_cedula', matchCed, 'block', '⚠️ Esta cédula ya está registrada');
+      renderDupeAlert('dupe_cedula', matchCed, 'block', isPassportDocType() ? '⚠️ Este documento ya está registrado' : '⚠️ Esta cédula ya está registrada');
       renderDupeAlert('dupe_correo', matchEmail, 'block', '⚠️ Este correo ya está registrado');
       renderDupeAlert('dupe_nombre', matchNombre, 'warn', 'ℹ️ Ya existe un usuario con este nombre (puede ser homónimo)');
 
@@ -3185,6 +3231,42 @@
     // Estos handlers filtran/transforman el valor A MEDIDA que el usuario escribe,
     // para garantizar que los datos que llegan al backend cumplan el formato.
     // Preservan la posición del cursor cuando es posible.
+    // #A141: documento de identidad. ⚠️ Mismas reglas que normalizeDocId / validatePassportNumber
+    // (utils/document.ts) y _sanitizeCedula_ / _validatePassportNumber_ (Code.gs); el servidor valida igual.
+    function normalizeDocId(raw) {
+      return String(raw == null ? '' : raw).toUpperCase().replace(/[^0-9A-Z]+/g, '').substring(0, 30);
+    }
+    function isPassportDocType() {
+      return document.getElementById('f_tipoDoc').value === 'PASAPORTE';
+    }
+    function cleanDocIdValue(v) {
+      return isPassportDocType() ? normalizeDocId(v) : String(v == null ? '' : v).replace(/\D+/g, '');
+    }
+    function attachDocIdInput(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', function(e) {
+        var cleaned = cleanDocIdValue(e.target.value);
+        if (cleaned !== e.target.value) e.target.value = cleaned;
+      });
+    }
+    // Rótulo, teclado y campo de pasaporte según el tipo elegido. `fromUser` = la persona cambió el tipo: el
+    // documento escrito se limpia con las reglas del tipo nuevo.
+    function applyDocType(fromUser) {
+      var passport = isPassportDocType();
+      var input = document.getElementById('f_cedula');
+      document.getElementById('lbl_cedula').textContent = passport ? 'Número de pasaporte *' : 'Cédula *';
+      input.setAttribute('inputmode', passport ? 'text' : 'numeric');
+      input.placeholder = passport ? 'Ej: AB123456' : 'Ej: 1234567890';
+      document.getElementById('help_cedula').style.display = passport ? '' : 'none';
+      // Con pasaporte como documento no hay un segundo número de pasaporte.
+      document.getElementById('field_pasaporte').style.display = passport ? 'none' : '';
+      if (fromUser) input.value = cleanDocIdValue(input.value);
+    }
+    function docDisplay(u) {
+      return (u && u.tipoDocumento === 'PASAPORTE' ? 'Pasaporte ' : '') + (u ? u.cedula : '');
+    }
+
     function attachDigitsOnly(id) {
       var el = document.getElementById(id);
       if (!el) return;

@@ -5593,7 +5593,7 @@ const HtmlTemplates = {
             : '';
 
         const passengerList = (data.passengers || []).map(p =>
-            `<li style="margin-bottom: 4px;">${escapeHtml_(p.name)} <span style="color:#6b7280; font-size:12px;">(${escapeHtml_(p.idNumber)})</span></li>`
+            `<li style="margin-bottom: 4px;">${escapeHtml_(p.name)} <span style="color:#6b7280; font-size:12px;">(${escapeHtml_(p.idType === DOC_TYPE_PASSPORT || _docIdHasLetters_(p.idNumber) ? _docLabel_(p.idNumber, DOC_TYPE_PASSPORT) : p.idNumber)})</span></li>`
         ).join('');
 
         const isHotelOnlyEmail = data.requestMode === 'HOTEL_ONLY';
@@ -6797,10 +6797,11 @@ function getCoApproverRules_() {
  *         cédula no está en USUARIOS o no tiene aprobador asignado.
  */
 function _resolveApproverForFirstPassenger_(firstPassengerCedula, isInternational, integrantesCache) {
-  var ced = String(firstPassengerCedula || '').trim();
+  // #A141: se compara normalizado (un pasaporte en mayúsculas; una cédula queda igual).
+  var ced = _sanitizeCedula_(firstPassengerCedula);
   if (!ced) return null;
   var integrantes = integrantesCache || getIntegrantesData();
-  var integrant = integrantes.find(function(i) { return i.idNumber === ced; });
+  var integrant = integrantes.find(function(i) { return _sanitizeCedula_(i.idNumber) === ced; });
   if (!integrant || !integrant.approverEmail) return null;
 
   var approverEmail = integrant.approverEmail;
@@ -6875,6 +6876,10 @@ function _getIntegrantesDataFromUsuarios_() {
   // el formulario la usa para ordenar los centros de costos y avisar si se elige uno de otra unidad.
   const unitCol = _ouUserUnitCol_(sheet);
   const dataUnit = unitCol > 0 ? sheet.getRange(2, unitCol, lastRow - 1, 1).getValues() : null;
+  // #A141: el tipo de documento (no es sensible: es el rótulo «Pasaporte» del formulario). El número de
+  // pasaporte de quien tiene cédula NUNCA va en el directorio.
+  const docTypeCol = _usuarioColByHeader_(sheet, USUARIOS_DOC_TYPE_HEADER);
+  const dataDocType = docTypeCol > 0 ? sheet.getRange(2, docTypeCol, lastRow - 1, 1).getValues() : null;
   const out = [];
   for (var i = 0; i < dataABC.length; i++) {
     var rABC = dataABC[i];
@@ -6888,6 +6893,7 @@ function _getIntegrantesDataFromUsuarios_() {
       approverEmail: String(rHI[0] || '').toLowerCase().trim()
     };
     if (dataUnit) item.businessUnit = String(dataUnit[i][0] == null ? '' : dataUnit[i][0]).replace(/\s+/g, ' ').trim();
+    if ((dataDocType && _canonDocType_(dataDocType[i][0]) === DOC_TYPE_PASSPORT) || _docIdHasLetters_(item.idNumber)) item.idType = DOC_TYPE_PASSPORT;
     out.push(item);
   }
   return out;
@@ -7117,7 +7123,14 @@ function validateRequestInput_(data) {
   } else {
     data.passengers.forEach(function(p, i) {
       if (!p.name || String(p.name).length > 200) errors.push('Nombre del pasajero ' + (i+1) + ' inválido.');
-      if (!p.idNumber || String(p.idNumber).length > 50) errors.push('Cédula del pasajero ' + (i+1) + ' inválida.');
+      if (!p.idNumber || String(p.idNumber).length > 50) errors.push('Cédula o pasaporte del pasajero ' + (i+1) + ' inválido.');
+      // #A141: el documento se guarda normalizado (mayúsculas, solo letras y números). Con una cédula es el
+      // mismo texto que ya mandaba el formulario; un pasaporte conserva sus letras.
+      else if (p && typeof p === 'object') {
+        var normId = _sanitizeCedula_(p.idNumber);
+        if (!normId) errors.push('Cédula o pasaporte del pasajero ' + (i+1) + ' inválido.');
+        else p.idNumber = normId;
+      }
     });
   }
   if (data.comments && String(data.comments).length > 2000) errors.push('Observaciones demasiado largas (máx 2000 caracteres).');
@@ -7172,6 +7185,19 @@ function createNewRequest(data, emailHtml, policy) {
       console.warn('createNewRequest: no se pudo crear la columna "' + REQUEST_PHONES_HEADER + '": ' + colErr);
     }
   }
+  // #A141: tipo de documento de cada pasajero (pasaporte) y números de pasaporte opcionales. Se valida ANTES
+  // de escribir; las columnas de la solicitud se crean al final la primera vez que hacen falta.
+  const _docPlan = _planPassengerDocs_(data);
+  [[REQUEST_DOC_TYPES_HEADER, _docPlan.types, 'Objeto JSON {documento: PASAPORTE} de los pasajeros que viajan con pasaporte (no tienen cédula colombiana). Lo escribe el sistema (#A141) — NO editar manualmente.'],
+   [REQUEST_PASSPORTS_HEADER, _docPlan.external, 'Objeto JSON {cédula: número de pasaporte} de los pasajeros NO registrados en USUARIOS que lo dieron en el formulario (opcional). Solo lo ven los administradores. Lo escribe el sistema (#A141) — NO editar manualmente.']
+  ].forEach(function(c) {
+    if (Object.keys(c[1]).length === 0 || H(c[0]) > -1) return;
+    try {
+      _ensureRequestColumn_(c[0], c[2]);
+    } catch (colErr) {
+      console.warn('createNewRequest: no se pudo crear la columna "' + c[0] + '": ' + colErr);
+    }
+  });
   // Maleta de bodega (#A95): la columna se crea al final la primera vez. Si falla, la
   // solicitud se crea igual: es informativa.
   const _checkedBag = _checkedBaggageValue_(data);
@@ -7303,8 +7329,11 @@ function createNewRequest(data, emailHtml, policy) {
   set("CORREO ENCUESTADO", String(data.requesterEmail).toLowerCase().trim());
   
   const p = data.passengers || [];
+  const _docTextCols = []; // #A141: columnas (0-based) de documentos que van como texto
   for(let i=0; i<5; i++) {
     set(`CÉDULA PERSONA ${i+1}`, safeSheetValue_(p[i] ? p[i].idNumber : ''));
+    // #A141: un pasaporte va en una celda con formato de texto (Sheets volvería número "0012345" o "1E5").
+    if (p[i] && _docIdNeedsText_(p[i].idNumber) && H(`CÉDULA PERSONA ${i+1}`) > -1) _docTextCols.push(H(`CÉDULA PERSONA ${i+1}`));
     set(`NOMBRE PERSONA ${i+1}`, safeSheetValue_(p[i] ? p[i].name : ''));
   }
 
@@ -7354,6 +7383,9 @@ function createNewRequest(data, emailHtml, policy) {
   if (_phonePlan && Object.keys(_phonePlan.external).length > 0) {
     set(REQUEST_PHONES_HEADER, JSON.stringify(_phonePlan.external));
   }
+  // #A141: quién viaja con pasaporte y el pasaporte (opcional) de los externos con cédula.
+  if (Object.keys(_docPlan.types).length > 0) set(REQUEST_DOC_TYPES_HEADER, JSON.stringify(_docPlan.types));
+  if (Object.keys(_docPlan.external).length > 0) set(REQUEST_PASSPORTS_HEADER, JSON.stringify(_docPlan.external));
 
   // NEW LINKED REQUEST FIELDS
   set("ID SOLICITUD PADRE", data.relatedRequestId || '');
@@ -7420,6 +7452,8 @@ function createNewRequest(data, emailHtml, policy) {
   // validations, and formats. Optimización: agrupa columnas contiguas en
   // batches setValues para minimizar llamadas API. Para sheet canónica
   // (sin extras) → 1 solo batch (misma velocidad que código original).
+  // #A141: las celdas de un pasaporte se formatean como texto ANTES de escribir.
+  _docTextCols.forEach(function(ci) { sheet.getRange(targetRow, ci + 1).setNumberFormat('@'); });
   var indices = Object.keys(writes).map(Number).sort(function(a, b) { return a - b; });
   if (indices.length > 0) {
     var runStart = indices[0];
@@ -7466,6 +7500,12 @@ function createNewRequest(data, emailHtml, policy) {
     _fillUsuariosPhones_(_phonePlan && _phonePlan.registered);
   } catch (phoneErr) {
     console.warn('createNewRequest: no se pudo completar el celular en USUARIOS para ' + id + ': ' + phoneErr);
+  }
+  // #A141: el número de pasaporte de los registrados con cédula que no lo tenían (nunca reemplaza uno guardado).
+  try {
+    _fillUsuariosPassports_(_docPlan.registered);
+  } catch (passErr) {
+    console.warn('createNewRequest: no se pudo completar el número de pasaporte en USUARIOS para ' + id + ': ' + passErr);
   }
   // #A133: la unidad que el primer pasajero registró por primera vez (solo si la celda está vacía).
   if (_ouPlanRes.declared) {
@@ -7793,12 +7833,14 @@ function _slugify_(text) {
 }
 
 /**
- * Sanitiza una cédula a solo dígitos. Acepta "1.234.567" y devuelve "1234567".
- * Si tras limpiar queda vacío o no es ASCII numérico → retorna ''.
+ * Normaliza un documento de identidad: mayúsculas, solo letras y números. Acepta "1.234.567" y devuelve
+ * "1234567" (igual que antes); desde #A141 un pasaporte conserva sus letras ("ab 123456" → "AB123456").
+ * Ninguna cédula guardada tiene letras (base del 1-dic: 1.530 en USUARIOS y 907 en solicitudes), así que
+ * con ellas da lo mismo que antes. ⚠️ Gemelo de normalizeDocId en utils/document.ts.
  */
 function _sanitizeCedula_(raw) {
   if (raw === null || raw === undefined) return '';
-  var s = String(raw).replace(/\D+/g, '');
+  var s = String(raw).toUpperCase().replace(/[^0-9A-Z]+/g, '');
   return s.substring(0, 30); // cap defensivo
 }
 
@@ -9730,10 +9772,17 @@ function mapRowToRequest(row, lite) {
   let pEmails = [];
   try { pEmails = JSON.parse(get("CORREOS PASAJEROS (JSON)") || '[]'); } catch(e){}
   
+  // #A141: quién viaja con pasaporte (lo guarda la solicitud; un documento con letras también lo es).
+  const _paxDocTypes = _docJsonMap_(get(REQUEST_DOC_TYPES_HEADER));
   for(let i=1; i<=5; i++) {
      const name = get(`NOMBRE PERSONA ${i}`);
      const id = get(`CÉDULA PERSONA ${i}`);
-     if(name) passengers.push({ name: String(name), idNumber: String(id), email: pEmails[i-1] || '' });
+     if(name) {
+       const pax = { name: String(name), idNumber: String(id), email: pEmails[i-1] || '' };
+       const normId = _sanitizeCedula_(id);
+       if (normId && (_paxDocTypes[normId] === DOC_TYPE_PASSPORT || _docIdHasLetters_(normId))) pax.idType = DOC_TYPE_PASSPORT;
+       passengers.push(pax);
+     }
   }
 
   let analystOptions = [], selectedOption = null, supportData = undefined;
@@ -10983,7 +11032,7 @@ function generateSupportReport(requestId) {
     // 5. Build passengers detail text
     let passengersText = '';
     req.passengers.forEach((p, i) => {
-        passengersText += `${i+1}. ${p.name} — CC: ${p.idNumber}`;
+        passengersText += `${i+1}. ${p.name} — ${_docLabel_(p.idNumber, p.idType).replace(' ', ': ')}`;
         if (p.email) passengersText += ` — ${p.email}`;
         passengersText += '\n';
     });
@@ -11983,7 +12032,7 @@ function _lookupUsuariosBirthdates_(cedulas, opts) {
   var out = {};
   (cedulas || []).forEach(function(raw) {
     var c = _sanitizeCedula_(raw);
-    if (c && !out[c]) out[c] = { registered: false, hasBirthdate: false, birthdate: '', phone: '', row: -1 };
+    if (c && !out[c]) out[c] = { registered: false, hasBirthdate: false, birthdate: '', phone: '', docType: 'CC', passport: '', row: -1 };
   });
   if (Object.keys(out).length === 0) return out;
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_USUARIOS);
@@ -11995,6 +12044,11 @@ function _lookupUsuariosBirthdates_(cedulas, opts) {
   var births = col > 0 ? sheet.getRange(2, col, lastRow - 1, 1).getValues() : null;
   var phoneCol = opts && opts.withPhone ? _getUsuarioPhoneCol_(sheet) : -1;
   var phones = phoneCol > 0 ? sheet.getRange(2, phoneCol, lastRow - 1, 1).getValues() : null;
+  // #A141: tipo de documento y número de pasaporte (columnas por nombre; solo se leen si existen).
+  var docTypeCol = _usuarioColByHeader_(sheet, USUARIOS_DOC_TYPE_HEADER);
+  var docTypes = docTypeCol > 0 ? sheet.getRange(2, docTypeCol, lastRow - 1, 1).getValues() : null;
+  var passportCol = _usuarioColByHeader_(sheet, USUARIOS_PASSPORT_NUMBER_HEADER);
+  var passports = passportCol > 0 ? sheet.getRange(2, passportCol, lastRow - 1, 1).getValues() : null;
   for (var i = 0; i < ceds.length; i++) {
     var c = _sanitizeCedula_(ceds[i][0]);
     if (!c || !out[c] || out[c].registered) continue;
@@ -12005,6 +12059,11 @@ function _lookupUsuariosBirthdates_(cedulas, opts) {
     out[c].birthdate = births ? _normalizeBirthdate_(_birthdateCellToIso_(births[i][0])) : '';
     out[c].hasBirthdate = !!out[c].birthdate;
     if (phones) out[c].phone = _normalizePhone_(phones[i][0]);
+    // Con pasaporte como documento, el pasaporte ES la columna A. Un número guardado que no es válido cuenta
+    // como «sin número» (el formulario lo vuelve a ofrecer). Uso interno, como la fecha.
+    out[c].docType = (docTypes && _canonDocType_(docTypes[i][0]) === DOC_TYPE_PASSPORT) || _docIdHasLetters_(c) ? DOC_TYPE_PASSPORT : 'CC';
+    if (out[c].docType === DOC_TYPE_PASSPORT) out[c].passport = c;
+    else if (passports) out[c].passport = _validateOptionalPassport_(passports[i][0]).ok ? _sanitizeCedula_(passports[i][0]) : '';
   }
   return out;
 }
@@ -12024,7 +12083,10 @@ function getBirthdateStatus(cedulas) {
     var c = _sanitizeCedula_(raw);
     if (!c || seen[c]) return;
     seen[c] = true;
-    out.push({ cedula: c, registered: info[c].registered, hasBirthdate: info[c].hasBirthdate, hasPhone: info[c].registered && !!info[c].phone });
+    // #A141: el tipo de documento (no es sensible: el rótulo se ve en la solicitud) y SI tiene número de
+    // pasaporte (nunca el número): le dicen al formulario si ofrecer el campo opcional.
+    out.push({ cedula: c, registered: info[c].registered, hasBirthdate: info[c].hasBirthdate, hasPhone: info[c].registered && !!info[c].phone,
+      docType: info[c].registered ? info[c].docType : 'CC', hasPassportNumber: info[c].registered && !!info[c].passport });
   });
   return out;
 }
@@ -12090,6 +12152,10 @@ function _passengerAdminInfoFromRow_(row, requestId) {
     }
   }
 
+  // #A141: tipo de documento de cada pasajero y pasaporte de los externos, guardados con la solicitud.
+  var docTypesFromRequest = _docJsonMap_(get(REQUEST_DOC_TYPES_HEADER));
+  var passportsFromRequest = _docJsonMap_(get(REQUEST_PASSPORTS_HEADER));
+
   var cedulas = [];
   for (var i = 1; i <= 5; i++) {
     var c = _sanitizeCedula_(get('CÉDULA PERSONA ' + i));
@@ -12099,9 +12165,12 @@ function _passengerAdminInfoFromRow_(row, requestId) {
   return cedulas.map(function(ced) {
     var st = info[ced] || {};
     var phone = st.phone || phonesFromRequest[ced] || '';
-    if (st.birthdate) return { cedula: ced, birthdate: st.birthdate, source: 'USUARIOS', phone: phone };
-    if (fromRequest[ced]) return { cedula: ced, birthdate: fromRequest[ced], source: 'SOLICITUD', phone: phone };
-    return { cedula: ced, birthdate: '', source: 'NONE', phone: phone };
+    var isPassport = docTypesFromRequest[ced] === DOC_TYPE_PASSPORT || st.docType === DOC_TYPE_PASSPORT || _docIdHasLetters_(ced);
+    var docType = isPassport ? DOC_TYPE_PASSPORT : 'CC';
+    var passport = isPassport ? ced : (st.passport || passportsFromRequest[ced] || '');
+    if (st.birthdate) return { cedula: ced, birthdate: st.birthdate, source: 'USUARIOS', phone: phone, docType: docType, passport: passport };
+    if (fromRequest[ced]) return { cedula: ced, birthdate: fromRequest[ced], source: 'SOLICITUD', phone: phone, docType: docType, passport: passport };
+    return { cedula: ced, birthdate: '', source: 'NONE', phone: phone, docType: docType, passport: passport };
   });
 }
 
@@ -12137,7 +12206,7 @@ function _planPassengerBirthdates_(data) {
     if (st.registered && st.hasBirthdate) continue;
     var check = _validateBirthdate_(provided[ced], today);
     if (!check.ok) {
-      var label = (p.name ? String(p.name).trim() : 'Pasajero ' + (i + 1)) + ' (CC ' + ced + ')';
+      var label = (p.name ? String(p.name).trim() : 'Pasajero ' + (i + 1)) + ' (' + _docLabel_(ced, p.idType) + ')';
       problems.push(label + ': ' + check.error);
       continue;
     }
@@ -12603,7 +12672,7 @@ function _planPassengerPhones_(data) {
   var labels = {};
   (data.passengers || []).forEach(function(p, i) {
     var c = _sanitizeCedula_(p && p.idNumber);
-    if (c && labels[c] === undefined) labels[c] = (p.name ? String(p.name).trim() : 'Pasajero ' + (i + 1)) + ' (CC ' + c + ')';
+    if (c && labels[c] === undefined) labels[c] = (p.name ? String(p.name).trim() : 'Pasajero ' + (i + 1)) + ' (' + _docLabel_(c, p.idType) + ')';
   });
   var valid = {};
   var problems = [];
@@ -12651,6 +12720,221 @@ function _fillUsuariosPhones_(registeredMap) {
     var phone = _normalizePhone_(registeredMap[ced]);
     if (!phone) return;
     _writeUsuarioPhone_(sheet, st.row, phone);
+    written++;
+  });
+  return written;
+}
+
+// =====================================================================
+// DOCUMENTO DE IDENTIDAD: PASAPORTE (#A141, pedido de Laura, 4-dic-2026)
+// =====================================================================
+// Quien no tiene cédula colombiana (un extranjero) se registra con su número de
+// pasaporte, que puede tener letras. Va en la misma columna A de USUARIOS (la
+// identidad de la persona en todo el sistema) y la columna 'Tipo Documento' dice
+// PASAPORTE (vacía = cédula). Un pasajero externo con pasaporte lo marca el
+// formulario; un documento con letras solo puede ser un pasaporte. Cada solicitud
+// guarda en REQUEST_DOC_TYPES_HEADER {documento: 'PASAPORTE'} de sus pasajeros con
+// pasaporte: el detalle y los correos dicen «Pasaporte» sin volver a leer USUARIOS.
+//
+// Quien tiene cédula puede tener ADEMÁS su número de pasaporte: 'Numero Pasaporte'
+// de USUARIOS (el de un externo, en REQUEST_PASSPORTS_HEADER de su solicitud). Es
+// opcional y SOLO lo ven los administradores, como la fecha de nacimiento (#A71):
+// el formulario lo ofrece en los viajes internacionales a quien no lo tiene, se
+// guarda una sola vez y no reemplaza uno guardado (eso se hace en Gestión de
+// Usuarios, p. ej. cuando renueva el pasaporte).
+// ⚠️ Las reglas tienen gemelo en utils/document.ts (tools/check-document-rules.cjs).
+// =====================================================================
+const USUARIOS_DOC_TYPE_HEADER = 'Tipo Documento';
+const USUARIOS_PASSPORT_NUMBER_HEADER = 'Numero Pasaporte';
+const REQUEST_DOC_TYPES_HEADER = 'TIPO DOCUMENTO PASAJEROS (JSON)';
+const REQUEST_PASSPORTS_HEADER = 'PASAPORTES PASAJEROS (JSON)';
+const DOC_TYPE_PASSPORT = 'PASAPORTE';
+const PASSPORT_MIN_LENGTH = 5;
+const PASSPORT_MAX_LENGTH = 20;
+
+/** Un documento con letras solo puede ser un pasaporte. ⚠️ Gemelo de docIdHasLetters. */
+function _docIdHasLetters_(raw) {
+  return /[A-Z]/.test(_sanitizeCedula_(raw));
+}
+
+/**
+ * Número de pasaporte OBLIGATORIO: de 5 a 20 letras o números, con al menos un número.
+ * ⚠️ Gemelo de validatePassportNumber en utils/document.ts.
+ * @return {{ok: boolean, value: string, error?: string}}
+ */
+function _validatePassportNumber_(raw) {
+  var original = String(raw === null || raw === undefined ? '' : raw).trim();
+  var value = _sanitizeCedula_(original);
+  if (!value) return { ok: false, value: '', error: 'Escriba el número de pasaporte.' };
+  if (value.length < PASSPORT_MIN_LENGTH || value.length > PASSPORT_MAX_LENGTH || !/[0-9]/.test(value)) {
+    return {
+      ok: false,
+      value: value,
+      error: '"' + original + '" no es un número de pasaporte válido. Escríbalo como aparece en el pasaporte: de 5 a 20 letras y números.'
+    };
+  }
+  return { ok: true, value: value };
+}
+
+/** Número de pasaporte OPCIONAL: vacío es válido. ⚠️ Gemelo de validateOptionalPassport. */
+function _validateOptionalPassport_(raw) {
+  var original = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!original) return { ok: true, value: '' };
+  return _validatePassportNumber_(original);
+}
+
+/** 'PASAPORTE' o 'CC' a partir de lo escrito en la hoja o en un formulario (vacío o cualquier otro = cédula). */
+function _canonDocType_(v) {
+  var s = String(v == null ? '' : v).trim().toUpperCase();
+  return s.indexOf('PAS') === 0 ? DOC_TYPE_PASSPORT : 'CC';
+}
+
+/** «Pasaporte AB123456» o «CC 1234567», para mensajes y correos. */
+function _docLabel_(id, type) {
+  var isPassport = type === DOC_TYPE_PASSPORT || _docIdHasLetters_(id);
+  return (isPassport ? 'Pasaporte ' : 'CC ') + String(id == null ? '' : id).trim();
+}
+
+/**
+ * ¿Hay que guardar este documento como texto? Una cédula (solo dígitos, sin cero al comienzo) se escribe como
+ * siempre; cualquier otro (un pasaporte: "0012345" o "1E5", que Sheets volvería número) va en una celda con
+ * formato de texto ('@'), como la fecha de nacimiento y el celular de USUARIOS.
+ */
+function _docIdNeedsText_(id) {
+  var s = String(id == null ? '' : id).trim();
+  return !!s && !/^[1-9]\d*$/.test(s);
+}
+
+/** Columna (1-based) de USUARIOS con ese encabezado, o -1. */
+function _usuarioColByHeader_(sheet, header) {
+  if (!sheet || sheet.getLastColumn() < 1) return -1;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(_normalizeHeader_);
+  var idx = headers.indexOf(_normalizeHeader_(header));
+  return idx >= 0 ? idx + 1 : -1;
+}
+
+/** La crea al final de USUARIOS si falta (la hoja se lee por posición: columnas nuevas solo al final). */
+function _ensureUsuarioCol_(sheet, header, note) {
+  var col = _usuarioColByHeader_(sheet, header);
+  if (col > 0) return col;
+  col = sheet.getLastColumn() + 1;
+  if (sheet.getMaxColumns() < col) sheet.insertColumnsAfter(sheet.getMaxColumns(), col - sheet.getMaxColumns());
+  sheet.getRange(1, col).setValue(header).setFontWeight('bold');
+  if (note) sheet.getRange(1, col).setNote(note);
+  return col;
+}
+
+/** Escribe el tipo de documento de una fila (vacío = cédula). La columna se crea solo si hay un pasaporte. */
+function _writeUsuarioDocType_(sheet, row, type) {
+  var v = type === DOC_TYPE_PASSPORT ? DOC_TYPE_PASSPORT : '';
+  var col = v
+    ? _ensureUsuarioCol_(sheet, USUARIOS_DOC_TYPE_HEADER, '#A141: PASAPORTE si la persona no tiene cédula colombiana y la columna A (Cedula) es su número de pasaporte. Vacía = cédula. Se cambia en Gestión de Usuarios.')
+    : _usuarioColByHeader_(sheet, USUARIOS_DOC_TYPE_HEADER);
+  if (col > 0) sheet.getRange(row, col).setValue(v);
+}
+
+/** Escribe el número de pasaporte (ya validado; '' = sin número) como texto. La columna se crea solo si hay uno. */
+function _writeUsuarioPassport_(sheet, row, number) {
+  var v = String(number == null ? '' : number).trim();
+  var col = v
+    ? _ensureUsuarioCol_(sheet, USUARIOS_PASSPORT_NUMBER_HEADER, '#A141: número de pasaporte (opcional) de quien tiene cédula. Solo lo ve el área de compras. Lo llenan el formulario de solicitudes internacionales (una sola vez) y Gestión de Usuarios.')
+    : _usuarioColByHeader_(sheet, USUARIOS_PASSPORT_NUMBER_HEADER);
+  if (col > 0) sheet.getRange(row, col).setNumberFormat('@').setValue(v);
+}
+
+/** Lee un objeto JSON {documento: valor} de una celda; {} si está vacía o dañada. Las llaves quedan normalizadas. */
+function _docJsonMap_(raw) {
+  var out = {};
+  var s = String(raw == null ? '' : raw).trim();
+  if (!s) return out;
+  try {
+    var parsed = JSON.parse(s);
+    if (parsed && typeof parsed === 'object') {
+      Object.keys(parsed).forEach(function(k) {
+        var c = _sanitizeCedula_(k);
+        if (c && parsed[k] !== null && parsed[k] !== undefined && String(parsed[k]).trim()) out[c] = String(parsed[k]).trim();
+      });
+    }
+  } catch (e) { /* una celda dañada no tumba la lectura */ }
+  return out;
+}
+
+/**
+ * Tipo de documento de cada pasajero y números de pasaporte opcionales (#A141). Se llama ANTES de escribir la
+ * solicitud y lanza si un pasaporte no es válido.
+ *   - Registrado: el tipo es el de USUARIOS (lo que diga el navegador no cuenta).
+ *   - Externo: pasaporte si el formulario lo marcó (`idType`) o si tiene letras; el número debe ser válido.
+ *   - `passengerPassports` (opcional): número de pasaporte de quien tiene cédula. Registrado sin número →
+ *     una vez en USUARIOS; externo → en la solicitud. Las llaves que no son pasajeros se ignoran.
+ * @return {{types: Object<string,string>, registered: Object<string,string>, external: Object<string,string>}}
+ */
+function _planPassengerDocs_(data) {
+  var passengers = (data && Array.isArray(data.passengers)) ? data.passengers : [];
+  var info = _lookupUsuariosBirthdates_(passengers.map(function(p) { return p && p.idNumber; }));
+  var plan = { types: {}, registered: {}, external: {} };
+  var labels = {};
+  var idProblems = [];
+  passengers.forEach(function(p, i) {
+    var ced = _sanitizeCedula_(p && p.idNumber);
+    if (!ced || labels[ced] !== undefined) return;
+    var name = p.name ? String(p.name).trim() : 'Pasajero ' + (i + 1);
+    var st = info[ced] || {};
+    var isPassport = st.registered
+      ? (st.docType === DOC_TYPE_PASSPORT || _docIdHasLetters_(ced))
+      : (_canonDocType_(p.idType) === DOC_TYPE_PASSPORT || _docIdHasLetters_(ced));
+    labels[ced] = name + ' (' + _docLabel_(ced, isPassport ? DOC_TYPE_PASSPORT : 'CC') + ')';
+    if (!isPassport) return;
+    plan.types[ced] = DOC_TYPE_PASSPORT;
+    if (!st.registered) {
+      var check = _validatePassportNumber_(ced);
+      if (!check.ok) idProblems.push(name + ': ' + check.error);
+    }
+  });
+  if (idProblems.length > 0) {
+    throw new Error('Número de pasaporte no válido de: ' + idProblems.join(' · '));
+  }
+  var optProblems = [];
+  if (data && data.passengerPassports && typeof data.passengerPassports === 'object') {
+    Object.keys(data.passengerPassports).forEach(function(k) {
+      var c = _sanitizeCedula_(k);
+      // Solo pasajeros de la solicitud que tienen cédula: el pasaporte de quien se registró con él es su documento.
+      if (!c || labels[c] === undefined || plan.types[c] || plan.registered[c] || plan.external[c]) return;
+      var check = _validateOptionalPassport_(data.passengerPassports[k]);
+      if (!check.ok) { optProblems.push(labels[c] + ': ' + check.error); return; }
+      if (!check.value) return;
+      var st = info[c] || {};
+      if (st.registered) {
+        if (!st.passport) plan.registered[c] = check.value;
+      } else {
+        plan.external[c] = check.value;
+      }
+    });
+  }
+  if (optProblems.length > 0) {
+    throw new Error('Revise el número de pasaporte de: ' + optProblems.join(' · ') + ' Corríjalo o déjelo vacío: es opcional.');
+  }
+  return plan;
+}
+
+/**
+ * Completa en USUARIOS el número de pasaporte recogido en el formulario. Nunca reemplaza uno guardado. Se llama
+ * DESPUÉS de crear la solicitud y dentro de try/catch: un fallo aquí no afecta la solicitud ya guardada.
+ * @return {number} cantidad de números escritos
+ */
+function _fillUsuariosPassports_(registeredMap) {
+  if (!registeredMap) return 0;
+  var ceds = Object.keys(registeredMap);
+  if (ceds.length === 0) return 0;
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_USUARIOS);
+  if (!sheet) return 0;
+  var info = _lookupUsuariosBirthdates_(ceds);
+  var written = 0;
+  ceds.forEach(function(ced) {
+    var st = info[ced];
+    if (!st || !st.registered || st.passport || st.row < 2 || st.docType === DOC_TYPE_PASSPORT) return;
+    var check = _validateOptionalPassport_(registeredMap[ced]);
+    if (!check.ok || !check.value) return;
+    _writeUsuarioPassport_(sheet, st.row, check.value);
     written++;
   });
   return written;
@@ -14086,6 +14370,8 @@ function _writeUsuarioRow_(sheet, rowNumber, data, lookup) {
   const cedulasStr = String(data.cedulasAprobadores || '').trim();
   const resolved = _resolveAprobadores_(sheet, cedulasStr, lookup);
 
+  // #A141: un pasaporte va como texto (Sheets volvería número "0012345"); una cédula, como siempre.
+  if (_docIdNeedsText_(data.cedula)) sheet.getRange(rowNumber, 1).setNumberFormat('@');
   sheet.getRange(rowNumber, 1, 1, 9).setValues([[
     String(data.cedula || '').trim(),
     String(data.nombre || '').trim(),
@@ -14232,7 +14518,11 @@ function usuarios_listAll() {
   const idxUnidad = headers.map(_normalizeHeader_).indexOf(OU_USER_UNIT_HEADER);
   // #A138: el nivel (OPERATIVO / DIRECTIVO) para la medición del uso.
   const idxNivel = headers.map(_normalizeHeader_).indexOf(_normalizeHeader_(MED_LEVEL_HEADER));
-  const maxCol = Math.max(10, idxPasaporteFecha + 1, idxPasaporteFile + 1, idxFechaNac + 1, idxCelular + 1, idxUnidad + 1, idxNivel + 1, 1);
+  // #A141: tipo de documento y número de pasaporte (este, solo contextos de administración, como la fecha).
+  const idxTipoDoc = headers.map(_normalizeHeader_).indexOf(_normalizeHeader_(USUARIOS_DOC_TYPE_HEADER));
+  const idxPasaporte = headers.map(_normalizeHeader_).indexOf(_normalizeHeader_(USUARIOS_PASSPORT_NUMBER_HEADER));
+  const maxCol = Math.max(10, idxPasaporteFecha + 1, idxPasaporteFile + 1, idxFechaNac + 1, idxCelular + 1, idxUnidad + 1, idxNivel + 1,
+    idxTipoDoc + 1, idxPasaporte + 1, 1);
   const data = sheet.getRange(2, 1, lastRow - 1, maxCol).getValues();
   return data.filter(function(r) { return r[0]; }).map(function(r) {
     var passportDate = idxPasaporteFecha >= 0 ? String(r[idxPasaporteFecha] || '').trim() : '';
@@ -14261,7 +14551,11 @@ function usuarios_listAll() {
       celular: idxCelular >= 0 ? _phoneCellToText_(r[idxCelular]) : '',
       // Tal como está escrita: si no es una unidad de «CDS vs UDEN», el sidebar lo avisa para corregirla.
       unidadNegocio: idxUnidad >= 0 ? String(r[idxUnidad] == null ? '' : r[idxUnidad]).replace(/\s+/g, ' ').trim() : '',
-      nivel: idxNivel >= 0 ? _medCanonLevel_(r[idxNivel]) : ''
+      nivel: idxNivel >= 0 ? _medCanonLevel_(r[idxNivel]) : '',
+      // #A141: PASAPORTE si la columna A es un pasaporte (la persona no tiene cédula colombiana).
+      tipoDocumento: (idxTipoDoc >= 0 && _canonDocType_(r[idxTipoDoc]) === DOC_TYPE_PASSPORT) || _docIdHasLetters_(r[0]) ? DOC_TYPE_PASSPORT : 'CC',
+      // Tal como está escrito (si alguien lo escribió mal a mano, el sidebar lo muestra para corregirlo).
+      pasaporte: idxPasaporte >= 0 ? String(r[idxPasaporte] == null ? '' : r[idxPasaporte]).trim() : ''
     };
   });
 }
@@ -14388,14 +14682,27 @@ function usuarios_create(data) {
     const sheet = ss.getSheetByName(SHEET_NAME_USUARIOS);
     if (!sheet) throw new Error('Hoja USUARIOS no encontrada. Crea la hoja primero.');
 
-    const cedula = String(data.cedula || '').trim();
-    if (!cedula) throw new Error('Cédula es requerida.');
+    // #A141: tipo de documento. Con pasaporte (la persona no tiene cédula colombiana), la columna A es el número
+    // de pasaporte, validado y en mayúsculas. Sin la clave (un sidebar anterior), cédula, como antes.
+    const docType = _canonDocType_(data.tipoDocumento);
+    let cedula = String(data.cedula || '').trim();
+    if (!cedula) throw new Error(docType === DOC_TYPE_PASSPORT ? 'El número de pasaporte es requerido.' : 'Cédula es requerida.');
+    if (docType === DOC_TYPE_PASSPORT) {
+      const passportId = _validatePassportNumber_(cedula);
+      if (!passportId.ok) throw new Error(passportId.error);
+      cedula = passportId.value;
+    } else if (_docIdHasLetters_(cedula)) {
+      throw new Error('La cédula solo lleva números. Si la persona no tiene cédula colombiana, elija «Pasaporte» como tipo de documento.');
+    }
+    // Número de pasaporte (opcional) de quien tiene cédula. Se valida antes de escribir la fila.
+    const passportNew = docType === DOC_TYPE_PASSPORT ? { ok: true, value: '' } : _validateOptionalPassport_(data.pasaporte);
+    if (!passportNew.ok) throw new Error(passportNew.error);
     if (!data.nombre || !String(data.nombre).trim()) throw new Error('Nombre es requerido.');
     const correo = String(data.correo || '').toLowerCase().trim();
     if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Error('Correo inválido.');
 
     if (_findUsuarioRowByCedula_(sheet, cedula) > 0) {
-      throw new Error('Ya existe un usuario con esa cédula.');
+      throw new Error(docType === DOC_TYPE_PASSPORT ? 'Ya existe un usuario con ese número de pasaporte como documento.' : 'Ya existe un usuario con esa cédula.');
     }
 
     // Fecha de nacimiento: obligatoria al crear (reunión 2026-09-10). Se valida
@@ -14443,6 +14750,8 @@ function usuarios_create(data) {
     }, lookup);
     if (unitNew) _writeUsuarioUnit_(sheet, newRow, unitNew);
     if (levelNew) _writeUsuarioLevel_(sheet, newRow, levelNew);
+    if (docType === DOC_TYPE_PASSPORT) _writeUsuarioDocType_(sheet, newRow, docType); // #A141
+    if (passportNew.value) _writeUsuarioPassport_(sheet, newRow, passportNew.value);
     SpreadsheetApp.flush();
     return { success: true, cedula: cedula };
   } finally {
@@ -14458,7 +14767,30 @@ function usuarios_update(originalCedula, data) {
   const row = _findUsuarioRowByCedula_(sheet, originalCedula);
   if (row < 0) throw new Error('Usuario no encontrado.');
 
-  const newCedula = String(data.cedula || '').trim();
+  // #A141: tipo de documento. Clave ausente (un sidebar anterior) = no se toca ni se valida, como antes.
+  let newCedula = String(data.cedula || '').trim();
+  let docTypeUpdate;
+  if (data.tipoDocumento !== undefined) {
+    docTypeUpdate = _canonDocType_(data.tipoDocumento);
+    if (!newCedula) throw new Error(docTypeUpdate === DOC_TYPE_PASSPORT ? 'El número de pasaporte es requerido.' : 'Cédula es requerida.');
+    if (docTypeUpdate === DOC_TYPE_PASSPORT) {
+      const passportId = _validatePassportNumber_(newCedula);
+      if (!passportId.ok) throw new Error(passportId.error);
+      newCedula = passportId.value;
+    } else if (_docIdHasLetters_(newCedula)) {
+      throw new Error('La cédula solo lleva números. Si la persona no tiene cédula colombiana, elija «Pasaporte» como tipo de documento.');
+    }
+  }
+  // Número de pasaporte (opcional) de quien tiene cédula: clave ausente = no tocar; vacía = quitarlo. Con
+  // pasaporte como documento no hay un segundo número: se deja vacío.
+  let passportUpdate;
+  if (docTypeUpdate === DOC_TYPE_PASSPORT) {
+    passportUpdate = '';
+  } else if (data.pasaporte !== undefined) {
+    const passportU = _validateOptionalPassport_(data.pasaporte);
+    if (!passportU.ok) throw new Error(passportU.error);
+    passportUpdate = passportU.value;
+  }
   if (!newCedula) throw new Error('Cédula es requerida.');
   if (newCedula !== String(originalCedula).trim()) {
     const existing = _findUsuarioRowByCedula_(sheet, newCedula);
@@ -14538,6 +14870,8 @@ function usuarios_update(originalCedula, data) {
   }, lookup);
   if (unitUpdate !== undefined) _writeUsuarioUnit_(sheet, row, unitUpdate);
   if (levelUpdate !== undefined) _writeUsuarioLevel_(sheet, row, levelUpdate);
+  if (docTypeUpdate !== undefined) _writeUsuarioDocType_(sheet, row, docTypeUpdate); // #A141
+  if (passportUpdate !== undefined) _writeUsuarioPassport_(sheet, row, passportUpdate);
   SpreadsheetApp.flush();
   return { success: true };
 }
@@ -16957,7 +17291,7 @@ function mobileAdmin_getBootstrap(email, token) {
     // detectar duplicados y elegir aprobadores; no necesita datos personales ajenos.
     users: usuarios_listAll().map(function(u) {
       var copy = {};
-      Object.keys(u).forEach(function(k) { if (k !== 'fechaNacimiento' && k !== 'celular') copy[k] = u[k]; });
+      Object.keys(u).forEach(function(k) { if (k !== 'fechaNacimiento' && k !== 'celular' && k !== 'pasaporte') copy[k] = u[k]; });
       return copy;
     }),
     empresas: usuarios_getEmpresas(),
@@ -22770,7 +23104,7 @@ function requestTripChange(requestId, changes, changeReason, currentUserEmail) {
   var nights = p.requiresHotel ? (next.ret ? Math.max(0, _psDayNumber_(next.ret) - _psDayNumber_(next.dep)) : (Number(p.nights) || 0)) : 0;
   var data = {
     requesterEmail: p.requesterEmail, company: p.company, origin: isHotelOnly ? '' : p.origin, destination: next.dest,
-    workOrder: p.workOrder || '', passengers: (p.passengers || []).map(function (x) { return { name: x.name, idNumber: x.idNumber, email: x.email || '' }; }),
+    workOrder: p.workOrder || '', passengers: (p.passengers || []).map(function (x) { var o = { name: x.name, idNumber: x.idNumber, email: x.email || '' }; if (x.idType) o.idType = x.idType; return o; }),
     costCenter: p.costCenter, variousCostCenters: p.variousCostCenters || '', costCenterName: p.costCenterName, businessUnit: p.businessUnit, site: p.site,
     // #A111: el hospedaje nuevo si lo cambió; si no, el mismo de la padre.
     requiresHotel: p.requiresHotel, hotelName: next.hotel || p.hotelName || '', nights: nights,
@@ -24082,7 +24416,7 @@ function _usuariosGetUserDetail_(cedula) {
   var ced = String(cedula == null ? '' : cedula).trim();
   var u = ced ? usuarios_listAll().filter(function (x) { return x.cedula === ced; })[0] : null;
   if (!u) throw new Error('Usuario no encontrado.');
-  return { cedula: u.cedula, fechaNacimiento: u.fechaNacimiento, celular: u.celular };
+  return { cedula: u.cedula, fechaNacimiento: u.fechaNacimiento, celular: u.celular, pasaporte: u.pasaporte };
 }
 
 /** La página del panel móvil: el sidebar en modo móvil. Si AdminSidebar.html es una versión anterior, un aviso. */
@@ -24109,7 +24443,7 @@ function _adminMobileApi_(who) {
     usuarios_listAll: function () {
       return usuarios_listAll().map(function (u) {
         var copy = {};
-        Object.keys(u).forEach(function (k) { if (k !== 'fechaNacimiento' && k !== 'celular') copy[k] = u[k]; });
+        Object.keys(u).forEach(function (k) { if (k !== 'fechaNacimiento' && k !== 'celular' && k !== 'pasaporte') copy[k] = u[k]; });
         return copy;
       });
     },

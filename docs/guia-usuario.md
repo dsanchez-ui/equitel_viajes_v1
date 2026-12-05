@@ -85,9 +85,9 @@ Por eso, **el primer pasajero debe estar registrado en la base de usuarios del p
 
 Pasos:
 
-1. En la fila del pasajero #1, escribe la **cédula** (solo números, sin puntos ni espacios).
-2. Si la cédula está registrada, el campo **Nombre** se llena automáticamente. Excelente, sigue adelante.
-3. Si aparece un banner rojo que dice **"⚠️ Cédula no encontrada en el directorio"**, significa que esa persona no está registrada. Dos opciones:
+1. En la fila del pasajero #1, escribe la **cédula** (solo números, sin puntos ni espacios). Si la persona no tiene cédula colombiana (un extranjero) y quedó registrada con su **pasaporte**, escribe el número de pasaporte, con sus letras.
+2. Si el documento está registrado, el campo **Nombre** se llena automáticamente. Excelente, sigue adelante.
+3. Si aparece un banner rojo que dice **"⚠️ Cédula o pasaporte no encontrado en el directorio"**, significa que esa persona no está registrada. Dos opciones:
    - Si **tú** eres quien viaja, pero tu cédula no aparece: escribe a compras.equitel@equitel.com.co para que te registren. No puedes continuar sin esto.
    - Si es **otra persona** (por ejemplo, viaja tu gerente y tú solo estás registrando la solicitud a su nombre): escribe al área de compras pidiendo que la registren.
 4. Si aparece un banner ámbar que dice **"⚠️ No se pudo cargar el directorio"**: no es tu cédula, es un problema temporal de carga. **Presiona `Ctrl+Shift+R`** (o cierra la pestaña y vuelve a abrir) y vuelve a intentar.
@@ -96,7 +96,9 @@ Pasos:
 
 Si viajan varias personas en el mismo itinerario, haz click en **`+ Agregar Pasajero`**. Puedes agregar hasta **5 pasajeros** en una sola solicitud.
 
-**Pasajeros 2 al 5:** no tienen que estar registrados obligatoriamente. Si la cédula que escribes no aparece en el directorio, el portal te habilita los campos de **Nombre** y **Correo** para que los escribas manualmente. Útil para pasajeros externos (consultores, invitados, clientes).
+**Pasajeros 2 al 5:** no tienen que estar registrados obligatoriamente. Si el documento que escribes no aparece en el directorio, el portal te habilita los campos de **Nombre** y **Correo** para que los escribas manualmente. Útil para pasajeros externos (consultores, invitados, clientes).
+
+**Pasajeros sin cédula colombiana (pasaporte):** escribe su número de pasaporte en el mismo campo «Cédula o pasaporte». Si tiene letras, el portal ya sabe que es un pasaporte. Si es solo números, marca la casilla **«Es un pasaporte: el pasajero no tiene cédula colombiana»** que aparece debajo. Así la solicitud dice «Pasaporte» y no «CC».
 
 **La unidad de negocio del primer pasajero.** Debajo de su nombre ves la unidad a la que pertenece, la registrada en la plataforma. Si todavía no la tiene, el portal pregunta **«¿A qué unidad de negocio pertenece …?»** una sola vez: es la unidad donde trabaja, aunque este viaje lo pague otra. Se guarda en su perfil y ya no se vuelve a preguntar ni se puede cambiar desde el formulario; si se registró mal, avísale al área de compras. Al aprobador le llega el aviso de que la registró en esa solicitud.
 
@@ -467,6 +469,7 @@ Si tu ciudad destino está fuera de Colombia, la solicitud se marca automáticam
 - **Plazo mínimo:** 30 días de anticipación (vs. 8 nacional).
 - **Aprobadores adicionales:** además de tu jefe directo, se suma la **Dirección de Cadena de Suministro** y la **Gerencia General**. El correo de aprobación lo reciben los tres en paralelo; basta con que **uno de los dos ejecutivos** apruebe (CEO o CDS) para que avance.
 - **Documentos:** pasaporte vigente, visa si aplica. El área de compras NO gestiona pasaportes ni visas — eso depende de ti. Tenlos listos antes de solicitar.
+- **Número de pasaporte (opcional):** a quien viaja con cédula y aún no lo tiene registrado, el formulario le ofrece el campo **«Número de pasaporte»**. Si lo escribes, el área de compras no tiene que pedírtelo para comprar el tiquete. Se guarda una sola vez en tu perfil (el de un pasajero externo, solo en esa solicitud) y solo lo ve el área de compras. Si renuevas el pasaporte, pídele al área de compras que lo cambie.
 
 ### 9.2 Viaje de alto costo nacional (> $1.200.000)
 
