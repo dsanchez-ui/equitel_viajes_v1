@@ -950,8 +950,24 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-12-04)
+### Para retomar (estado al 2026-12-05)
 
+- **Revisión de la hoja de producción del 5-dic** (solo lectura, con el token del reporte diario; para el reporte de David):
+  - **#A136 funciona en uso real:** SOL-000828 (2-dic) pasó con OT sin esperar al CFO (`policyOtExempt` en `EVENTOS_JSON`).
+  - **#A139 funciona en uso real:** SOL-000834 a 840 (3 y 4-dic) tienen `DECLARACION SIN OT`. SOL-000837, sin OT y fuera de plazo,
+    espera al CFO, como debe.
+  - **EL RASTREO DE PRECIOS NO ESTÁ ACTIVO.** `COMPARATIVO ESTADO` dice «TERMINADO» por `FIN_ESTUDIO` 2026-10-21, y la última búsqueda
+    de `COMPARATIVO PRECIOS` es del 21-oct. El `Rastreo.gs` nuevo sí está pegado: lleva 98 corridas en diciembre, todas sin buscar. **Falta
+    que David ejecute `activarRastreo`** en el proyecto aparte y revise que `COMPARATIVO ESTADO` deje de decir «TERMINADO».
+  - **LOS APROBADORES DE ENERGÍA PROYECTOS ESTÁN A MEDIAS** (ajuste de Yurani del 1-dic):
+    - Para 12 personas la columna G (cédula del aprobador) ya es la de Álvaro López Zubieta, pero H e I (correo y nombre, «auto») siguen
+      con Kelly Gómez. **La plataforma le pide el voto al correo de H** (`_getIntegrantesDataFromUsuarios_` → `approverEmail`), así que
+      su próxima solicitud le llegaría a Kelly. Desde el 28-nov ninguna fue a ella; la única de ese equipo, SOL-000825, le llegó a Álvaro.
+    - El **menú 4** («Recargar resoluciones (cols H, I)») recalcula H e I desde G. Simulado en solo lectura el 5-dic, cambiaría 14 filas:
+      esas 12 (Kelly → Álvaro) **y las de Kelly y Alejandra Bejarano mismas** (filas 395 y 399), cuya G apunta a Ana Ochoa y Alexandra
+      Olave mientras su H e I dicen Álvaro.
+    - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
+      después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
 - **Lectura automática de facturas (pedido de Yurani, 4-dic): EMPIEZA EL LUNES 7-DIC** y sigue el miércoles 9 (el 8 es festivo). Todo
   está en [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); **por dónde arrancar: su §5, «Lunes 7-dic»**.
   - Las de Aviatur (89 %) son PDF con texto: se leen en el navegador, sin librerías ni IA.
@@ -975,9 +991,8 @@ autorización) y verificar antes de crear una versión nueva del web app.
   bueno de David (regla 1).
 
 - **#A139 (sin OT, a conciencia) y #A140 (la OT en el asunto de los correos): DESPLEGADOS el 3-dic.** Frontend build `2b6e2c3a`; David
-  pegó `Code.gs` y publicó la versión nueva el mismo día, con el visto bueno de Yurani. **Falta confirmar en pantalla** (desde afuera no se
-  ve: todo lo nuevo del servidor es interno): un viaje completo sin OT → *Crear Solicitud* → debe salir «¿Este viaje se le cobra a un
-  cliente?» → «Volver al formulario» (no crea nada). Con el usuario PRUEBA1. El archivo con `bajarDiegoAAnalista` sigue publicado.
+  pegó `Code.gs` y publicó la versión nueva el mismo día, con el visto bueno de Yurani. **Confirmado en uso real el 5-dic:** seis solicitudes
+  del 3 y 4-dic tienen la declaración «sin OT» (ver la revisión del 5-dic, arriba). El archivo con `bajarDiegoAAnalista` sigue publicado.
   - **El correo a quienes piden viajes** lo manda **David** (Yurani lo revisó y le pidió enviarlo, 3-dic), con copia a Alejandro y
     Yurani: [docs/correo-ot-yurani-2026-12-03.md](docs/correo-ot-yurani-2026-12-03.md). Dice que la OT va en el campo «Orden de
     trabajo» (no en el asunto ni la descripción) y, como pidió Yurani, que sin OT y con poca anticipación espera a Alejandro y él puede
@@ -999,8 +1014,8 @@ autorización) y verificar antes de crear una versión nueva del web app.
 - **Retomar (3-dic):** `git pull`, `npm ci` y `npm run verify`. Todo está en `main` hasta #A139 (#A138 desplegado; #A139 falta pegar). El frontend en producción es
   el de #A138 (build `269e6d34`). Cómo montar el equipo: [MIGRACION.md](MIGRACION.md). Para `npm run prueba:local` hay que bajar de
   nuevo la exportación de la hoja: la del PC no viaja, porque trae datos personales.
-- **Rastreo de precios: David lo volvió a arrancar el 3-dic** (pegó `Rastreo.gs` y corrió `activarRastreo`). Revisar en la próxima
-  exportación que `COMPARATIVO PRECIOS` tenga búsquedas de diciembre. Queda decidir el plan de SerpApi (250 gratis o 1.000). Lo de antes:
+- **Rastreo de precios: el 3-dic se pegó `Rastreo.gs`, pero el 5-dic seguía sin buscar** (ver la revisión del 5-dic, arriba). Queda
+  decidir el plan de SerpApi (250 gratis o 1.000). Lo de antes:
 - **El rastreo de precios estuvo detenido del 21-oct al 3-dic** (lo vi el 2-dic en la exportación del 1-dic).
   - La última búsqueda de `COMPARATIVO PRECIOS` es del 21-oct a las 09:15.
   - `COMPARATIVO ESTADO` dice «TERMINADO: el rastreo terminó el 2026-10-21 (FIN_ESTUDIO). Para seguir, ejecute activarRastreo()».
@@ -1061,8 +1076,8 @@ autorización) y verificar antes de crear una versión nueva del web app.
   Los pasos exactos, la tabla final y el mensaje para Yurani están en el Word «Ajustes aprobadores - archivo de Yurani 1-dic-2026.docx», en la
   misma carpeta de Descargas del PC. La tabla de MISC lista para pegar (Q2:R33, 32 filas) está en «Responsables por unidad - para pegar en
   MISC.xlsx». Ninguno de los dos va al repo.
-  - **Hecho (3-dic):** David confirmó que el ajuste de Yurani quedó aplicado. Al retomar, revisar en la próxima exportación que Kelly y
-    Alejandra no aprueban a nadie y que la tabla de MISC quedó como el Excel.
+  - **David confirmó el 3-dic que el ajuste de Yurani quedó aplicado, pero el 5-dic estaba a medias:** H e I sin recalcular para 12
+    personas (ver la revisión del 5-dic, arriba). La tabla de MISC (Q:R) tiene 31 filas con datos.
   - **Estado (2-dic):** la parte A (Ed. Masiva) ya está aplicada: Álvaro aprueba a 13. Falta que David pegue la tabla en MISC, marque a Yesid
     como autoaprobador y le mande el mensaje a Yurani. Al retomar, revisar en la próxima exportación que Kelly y Alejandra no aprueban a nadie
     y que la tabla de MISC quedó como el Excel.
