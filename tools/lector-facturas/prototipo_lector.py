@@ -2,8 +2,9 @@
 
 Uso:  python3 -I tools/lector-facturas/prototipo_lector.py factura.pdf [otra.pdf ...]
 Saca el texto del PDF sin librerías (flujos FlateDecode + la tabla ToUnicode de cada fuente, por página: lo mismo que
-hará el navegador con DecompressionStream) y, si es de Aviatur, el número, la fecha, el total y el reparto con las dos
-reglas que ha usado el área de compras:
+hará el navegador con DecompressionStream) y, si es de Aviatur, el número, la fecha, el total, el desglose por conceptos (lo que
+decidió David el 4-dic: valor, IVA, tasas e impuestos, cargo de Aviatur y su IVA; `cuadra` dice si suman el total) y el reparto
+con las dos reglas que ha usado el área de compras:
   regla A: valor = tarifa de la aerolínea o valor del hotel; lo demás (IVA, tasas, cargo de Aviatur y su IVA) en la otra columna
   regla B: valor = lo de la regla A + el cargo de Aviatur
 Las facturas reales NO van al repositorio (traen nombres y cédulas).
@@ -108,23 +109,37 @@ def leer_aviatur(t):
         r['fecha'] = f'{m.group(3)}-{MES[m.group(2)]:02d}-{int(m.group(1)):02d}' if m and m.group(2) in MES else None
     m = re.search(r'Total Factura\s*:\s*\n?\s*' + AMT, t)
     r['total'] = pesos(m.group(1)) if m else None
-    base = cargo = 0
+    base = cargo = iva = tasas = iva_cargo = 0
     lineas = []
     for b in t.split('Linea No.')[1:]:
         b = b.split('Total Factura')[0]
         es_cargo = 'CAT Resoluci' in b
+        tipo = None
         for ln in b.split('\n'):
-            m = re.match(r'\s*' + AMT + r'\s+.*?\b(Tarifa|Valor)\s*:\s*$', ln)
-            if m:
-                v = pesos(m.group(1))
-                tipo = 'cargo' if es_cargo else ('hotel' if m.group(2) == 'Valor' else 'aereo')
+            m = re.match(r'\s*' + AMT + r'\s+(.*?)\s*:\s*(?:' + AMT + r')?\s*$', ln)
+            if not m:
+                continue
+            v, rotulo = pesos(m.group(1)), m.group(2)
+            if rotulo.startswith('Venta a Nombre'):
+                continue
+            if tipo is None and re.search(r'\b(Tarifa|Valor)$', rotulo):
+                tipo = 'cargo' if es_cargo else ('hotel' if rotulo.endswith('Valor') else 'aereo')
                 lineas.append({'tipo': tipo, 'base': v, 'usd': 'Tarifa US' in ln})
                 if es_cargo: cargo += v
                 else: base += v
-                break
+            elif tipo and rotulo.startswith('IVA'):
+                if es_cargo: iva_cargo += v
+                else: iva += v
+            elif tipo:
+                tasas += v  # Tasa Aeroportuaria, Otros Impuestos y cualquier otro concepto de la línea
     if not r['total'] or not lineas:
         return dict(r, error='no se encontró el total o las líneas')
     r['lineas'] = lineas
+    # Decisión de David (4-dic): los conceptos por separado. El valor es la tarifa o el valor del hotel; la columna de siempre
+    # suma todo lo demás, y las cuatro del desglose dicen de qué está hecha. Si los conceptos no suman el total, no se propone nada.
+    r['desglose'] = {'valor': base, 'iva': iva, 'tasas_e_impuestos': tasas, 'cargo_aviatur': cargo, 'iva_cargo_aviatur': iva_cargo,
+                     'iva_y_otros': r['total'] - base, 'total': r['total']}
+    r['cuadra'] = abs(base + iva + tasas + cargo + iva_cargo - r['total']) <= 1
     r['reglaA'] = {'valor': base, 'iva_y_otros': r['total'] - base, 'total': r['total']}
     r['reglaB'] = {'valor': base + cargo, 'iva_y_otros': r['total'] - base - cargo, 'total': r['total']}
     return r

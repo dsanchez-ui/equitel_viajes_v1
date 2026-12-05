@@ -952,20 +952,23 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-04)
 
-- **#A141 (cédula o pasaporte; número de pasaporte de quien tiene cédula; pedido de Laura): en `main`, PENDIENTE DE DESPLEGAR.**
-  `npm run verify` en verde (151 comprobaciones nuevas) y probado de punta a punta en `npm run prueba:local` (crear un usuario con pasaporte
-  en el panel móvil, solicitud internacional con un registrado con pasaporte, externos con letras y con la casilla, el número opcional que
-  se guarda una vez y que el solicitante no recibe). **Orden:** (1) David pega `Code.gs` y `AdminSidebar.html` y crea la versión nueva del
-  web app; (2) después, el push del frontend. Al revés, un pasaporte con letras perdería las letras en el servidor viejo. No hay menú que
-  correr. Después: avisarle a Laura (Gestión de Usuarios → «Tipo de documento»; en internacionales, el número de pasaporte opcional en el
-  formulario y en el detalle junto a la fecha de nacimiento).
-- **Lectura automática de facturas (pedido de Yurani, 4-dic): plan listo para el lunes 7 y el miércoles 9-dic** (el 8 es festivo):
-  [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). Las de Aviatur (89 %) son PDF con texto: se leen en el navegador, sin
-  librerías ni IA, y Laura confirma cada una antes de registrarla. Prototipo medido con 60 facturas reales:
-  `tools/lector-facturas/prototipo_lector.py`; las facturas no van al repositorio. **Antes de empezar, David decide** (§7 del plan):
-  - la regla del tiquete: el cargo de Aviatur en el valor o con los impuestos (Laura cambió de una a otra en septiembre);
-  - si se registra con el clic de Laura (recomendado) o sola;
-  - si hacen falta columnas nuevas para el desglose.
+- **Lectura automática de facturas (pedido de Yurani, 4-dic): EMPIEZA EL LUNES 7-DIC** y sigue el miércoles 9 (el 8 es festivo). Todo
+  está en [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); **por dónde arrancar: su §5, «Lunes 7-dic»**.
+  - Las de Aviatur (89 %) son PDF con texto: se leen en el navegador, sin librerías ni IA.
+  - **Decisiones de David (4-dic), ya tomadas** (§7):
+    - los conceptos por separado: el valor es la tarifa o el valor del hotel, y **24 columnas nuevas en la hoja** (`DESGLOSE F<n> IVA`,
+      `· TASAS E IMPUESTOS`, `· CARGO AVIATUR`, `· IVA CARGO AVIATUR`, n = 1 a 6), porque la contadora revisa desde la hoja y no es
+      administradora;
+    - Laura toca «Validar valores», ve lo leído de cada factura, lo corrige y registra: nada se registra solo.
+  - **Prototipo y medición** en `tools/lector-facturas/` (`prototipo_lector.py`, `medir_p0.py`). Con 60 facturas reales, el desglose
+    por conceptos suma el total en 50 de 54. Las facturas bajan con el token de **solo lectura** de David, a una carpeta fuera del repo
+    (el script se niega a guardar dentro); nunca se suben.
+  - **Desde el Mac:** bajar de nuevo la exportación de la hoja. Si no está `~/.config/reporte-dia/google_token.json`, la medición con
+    facturas reales se corre en el PC, y en el Mac se avanza con el código y PDF sintéticos.
+- **#A141 (cédula o pasaporte; número de pasaporte de quien tiene cédula; pedido de Laura): DESPLEGADO el 4-dic.** David pegó `Code.gs` y
+  `AdminSidebar.html` y publicó la versión nueva; después, el push del frontend. Falta avisarle a Laura:
+  - en Gestión de Usuarios, «Tipo de documento» (cédula o pasaporte);
+  - en los viajes internacionales, el número de pasaporte opcional en el formulario, y en el detalle, junto a la fecha de nacimiento.
 - **cross-spawn (dependencia de `serve`, en la imagen de producción): desde el 13-dic**, override a la **7.1.1** (no la 7.1.0: la alerta
   GHSA-w3gc-668g-rf8f afecta hasta antes de la 7.1.1; salió el 28-nov y cumple las dos semanas la noche del 12-dic). Las tres alertas son
   solo de Windows y producción corre en Linux (Alpine): no hay prisa. Antes de subir: `npm audit --omit=dev`, `npm run verify` y el visto

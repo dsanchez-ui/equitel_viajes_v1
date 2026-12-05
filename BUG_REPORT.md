@@ -4720,7 +4720,8 @@ sabía si el viaje se le cobraba a un cliente.
 **Fecha:** 2026-12-04 · **Pedido por:** Laura, por David (*«hay usuarios que no tienen número de cédula porque son extranjeros, sino que
 tienen pasaporte… que todo funcionara igual… se indicaría que esa persona no tiene almacenado el número de cédula»*, y *«que una persona que
 tenga el número de cédula registrado también tenga su número de pasaporte… así como lo hemos hecho con la fecha de nacimiento»*)
-· **Estado:** en `main`, **pendiente de desplegar**.
+· **Estado:** **desplegado el 4-dic** (David pegó `Code.gs` y `AdminSidebar.html` y publicó la versión nueva; después, el push del
+frontend).
 
 **Síntoma:** la plataforma solo aceptaba números en la cédula: el formulario, el sidebar y el servidor (`_sanitizeCedula_`) borraban las
 letras. Un extranjero sin cédula colombiana no se podía registrar con su pasaporte (las letras desaparecían), y el número de pasaporte de
@@ -4780,3 +4781,5 @@ se pide). Cambiar el documento de alguien que **aprueba** a otros no cambia la c
   - Con el servidor nuevo y la app de antes, el formulario sigue borrando letras y no ofrece el número: todo igual que hoy.
   - Con la app nueva y el servidor de antes, no se ofrece el número (no llega `hasPassportNumber`), y un pasaporte con letras perdería las
     letras en el servidor. Por eso, primero el servidor.
+- **Hecho el 4-dic, en ese orden.** Falta avisarle a Laura: «Tipo de documento» en Gestión de Usuarios y, en los viajes internacionales,
+  el número de pasaporte opcional en el formulario y en el detalle.
