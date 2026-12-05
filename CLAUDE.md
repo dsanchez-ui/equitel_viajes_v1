@@ -895,6 +895,7 @@ tools/entorno-prueba/      Entorno de prueba local: build de producción + Code.
 tools/comparador-precios/  Comparador de precios (Google Flights vía SerpApi): prueba local y núcleo (comparador.cjs);
                            ignav.cjs + README-ignav.md: prueba de Ignav del 9-oct (descartada: no da las tarifas ni el equipaje bien)
 tools/comparador-precios/apps-script/  Proyecto de Apps Script APARTE del rastreo de precios (#A84): Rastreo.gs, manifiesto y guía
+tools/lector-facturas/     Prototipo del lector de facturas de Aviatur (Python, solo para medir; plan de lectura de facturas). Las facturas no van al repo
 scripts/build-guia.cjs     Genera el HTML y el PDF de las guías y los publica en public/manuales/ (#A130)
 public/manuales/           Lo que abre el botón «Ayuda»: copias exactas de docs/, con nombre fijo (#A130)
 docs/                      Guías (usuario, área de compras, técnica, hoja de cálculo), la infografía del
@@ -958,6 +959,13 @@ autorización) y verificar antes de crear una versión nueva del web app.
   web app; (2) después, el push del frontend. Al revés, un pasaporte con letras perdería las letras en el servidor viejo. No hay menú que
   correr. Después: avisarle a Laura (Gestión de Usuarios → «Tipo de documento»; en internacionales, el número de pasaporte opcional en el
   formulario y en el detalle junto a la fecha de nacimiento).
+- **Lectura automática de facturas (pedido de Yurani, 4-dic): plan listo para el lunes 7 y el miércoles 9-dic** (el 8 es festivo):
+  [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). Las de Aviatur (89 %) son PDF con texto: se leen en el navegador, sin
+  librerías ni IA, y Laura confirma cada una antes de registrarla. Prototipo medido con 60 facturas reales:
+  `tools/lector-facturas/prototipo_lector.py`; las facturas no van al repositorio. **Antes de empezar, David decide** (§7 del plan):
+  - la regla del tiquete: el cargo de Aviatur en el valor o con los impuestos (Laura cambió de una a otra en septiembre);
+  - si se registra con el clic de Laura (recomendado) o sola;
+  - si hacen falta columnas nuevas para el desglose.
 - **cross-spawn (dependencia de `serve`, en la imagen de producción): desde el 13-dic**, override a la **7.1.1** (no la 7.1.0: la alerta
   GHSA-w3gc-668g-rf8f afecta hasta antes de la 7.1.1; salió el 28-nov y cumple las dos semanas la noche del 12-dic). Las tres alertas son
   solo de Windows y producción corre en Linux (Alpine): no hay prisa. Antes de subir: `npm audit --omit=dev`, `npm run verify` y el visto
