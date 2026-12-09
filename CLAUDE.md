@@ -950,8 +950,22 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ## Trabajo pendiente conocido
 
-### Para retomar (estado al 2026-12-05)
+### Para retomar (estado al 2026-12-09)
 
+- **Pedido de Laura (9-dic, chat con David): más tipos de documento y la nacionalidad.** Espera la decisión de David.
+  - **Los casos:**
+    - un viajero tiene **PPT** (Permiso por Protección Temporal) y la solicitud decía CC;
+    - Ana Ochoa viaja con dos nacionalidades según la aerolínea. Hoy tiene dos filas en USUARIOS con el mismo correo: la del
+      documento colombiano y «ANA KREMER (avianca)», con el número de su otro pasaporte.
+  - **Evaluación (9-dic), sobre lo de #A141:**
+    - tipos **CC, CE, PPT y Pasaporte**: CE y PPT son numéricos, así que solo falta poder decir cuál es (selector en Gestión de Usuarios
+      y en el formulario para externos, rótulos y validación); medio día;
+    - **Nacionalidad**: columna nueva en USUARIOS (vacía = colombiana), campo en Gestión de Usuarios, campo para externos en el
+      formulario (con la lista de países de `CIUDADES DEL MUNDO`) y `NACIONALIDAD PASAJEROS (JSON)` en la solicitud; medio día a un día;
+    - **doble nacionalidad**: se mantienen dos perfiles, cada uno con su documento, el nombre como sale en ese documento y su
+      nacionalidad; quien pide escribe el número del documento con el que viaja. Un perfil con varios documentos que se elija por
+      solicitud toca la identidad de la persona (columna A, aprobaciones, PIN): unos 3 días, no recomendado.
+  - **Ya se puede hoy:** marcar la segunda fila de Ana como «Pasaporte» en Gestión de Usuarios (#A141).
 - **Revisión de la hoja de producción del 5-dic** (solo lectura, con el token del reporte diario; para el reporte de David):
   - **#A136 funciona en uso real:** SOL-000828 (2-dic) pasó con OT sin esperar al CFO (`policyOtExempt` en `EVENTOS_JSON`).
   - **#A139 funciona en uso real:** SOL-000834 a 840 (3 y 4-dic) tienen `DECLARACION SIN OT`. SOL-000837, sin OT y fuera de plazo,
@@ -968,7 +982,7 @@ autorización) y verificar antes de crear una versión nueva del web app.
       Olave mientras su H e I dicen Álvaro.
     - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
       después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
-- **Lectura automática de facturas (pedido de Yurani, 4-dic): EMPIEZA EL LUNES 7-DIC** y sigue el miércoles 9 (el 8 es festivo). Todo
+- **Lectura automática de facturas (pedido de Yurani, 4-dic): no se empezó el lunes 7; arranca cuando David diga** (estaba para el 7 y el 9-dic). Todo
   está en [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); **por dónde arrancar: su §5, «Lunes 7-dic»**.
   - Las de Aviatur (89 %) son PDF con texto: se leen en el navegador, sin librerías ni IA.
   - **Decisiones de David (4-dic), ya tomadas** (§7):
@@ -982,7 +996,9 @@ autorización) y verificar antes de crear una versión nueva del web app.
   - **Desde el Mac:** bajar de nuevo la exportación de la hoja. Si no está `~/.config/reporte-dia/google_token.json`, la medición con
     facturas reales se corre en el PC, y en el Mac se avanza con el código y PDF sintéticos.
 - **#A141 (cédula o pasaporte; número de pasaporte de quien tiene cédula; pedido de Laura): DESPLEGADO el 4-dic.** David pegó `Code.gs` y
-  `AdminSidebar.html` y publicó la versión nueva; después, el push del frontend. Falta avisarle a Laura:
+  `AdminSidebar.html` y publicó la versión nueva; después, el push del frontend. **Verificado el 9-dic:** el panel móvil publicado trae
+  «Tipo de documento» y el frontend vivo es `ea4d4c38`. **Nadie lo ha usado todavía:** no existe ninguna de sus columnas, porque se crean
+  con el primer uso. Falta avisarle a Laura:
   - en Gestión de Usuarios, «Tipo de documento» (cédula o pasaporte);
   - en los viajes internacionales, el número de pasaporte opcional en el formulario, y en el detalle, junto a la fecha de nacimiento.
 - **cross-spawn (dependencia de `serve`, en la imagen de producción): desde el 13-dic**, override a la **7.1.1** (no la 7.1.0: la alerta
