@@ -4783,3 +4783,47 @@ se pide). Cambiar el documento de alguien que **aprueba** a otros no cambia la c
     letras en el servidor. Por eso, primero el servidor.
 - **Hecho el 4-dic, en ese orden.** Falta avisarle a Laura: «Tipo de documento» en Gestión de Usuarios y, en los viajes internacionales,
   el número de pasaporte opcional en el formulario y en el detalle.
+
+## **#A142 — Otra nacionalidad: una fila aparte por pasaporte, con el mismo correo**
+**Fecha:** 2026-12-09 · **Pedido por:** Laura (chat con David, 9-dic: *«que relacionen desde la creación de la solicitud la nacionalidad…
+la señora Ana, dependiendo la aerolínea, viaja con 2 nacionalidades»*; *«sería tipo de documento y nacionalidad»*). Decisión de David
+(9-dic): solo cédula o pasaporte (*«lo que se solicita en un viaje es la cédula si es nacional o el pasaporte si es internacional»*;
+nada de PPT ni cédula de extranjería) y **lo más simple**: una fila aparte en USUARIOS por cada pasaporte extra, como ya se hacía con
+Ana, *«sin que nos complique la gestión»*. · **Estado:** en `main`, **pendiente de pegar `AdminSidebar.html`**.
+
+**Síntoma:** para registrar a alguien con otra nacionalidad se crea una segunda fila en USUARIOS con su otro pasaporte y **el mismo
+correo** (así está Ana desde antes). Pero Gestión de Usuarios no dejaba guardar: «⚠️ Este correo ya está registrado» apagaba el botón
+Guardar. Tampoco dejaba **editar** ninguna de las dos filas de Ana, porque cada una encuentra a la otra por el correo. Y «Duplicados» la
+mostraba como un error que alguien podría «arreglar» borrando la fila.
+
+**Causa raíz:** el chequeo de duplicados del panel (`checkDuplicates`) bloqueaba cualquier correo repetido. El servidor no lo impide
+(`usuarios_create` y `usuarios_update` solo bloquean el documento repetido), y la plataforma ya funciona con dos filas del mismo correo:
+- el ingreso y el PIN usan la **primera** fila con ese correo (`_findIntegranteRowByEmail_`), y la nueva queda al final;
+- el pasajero se busca por su documento, así que al escribir el número del otro pasaporte sale esa fila, con su nombre;
+- las notificaciones van al correo de la fila, que es el mismo.
+
+**Fix (solo `server/AdminSidebar.html`, el sidebar y el panel móvil):**
+- **Correo repetido permitido solo si una de las filas es un perfil con pasaporte** (esta fila, o todas las otras con ese correo): el
+  aviso pasa a ser informativo («Este correo ya está en otra fila: queda como otro perfil de la misma persona, con su pasaporte»), y
+  Guardar queda activo. Entre filas con cédula sigue bloqueando, y el documento repetido también.
+- **«Duplicados»** saca de la lista y del contador esos grupos (`isPassportProfileGroup`), y dice cuántos hay: «no es un duplicado».
+- Sin columna de nacionalidad: la nacionalidad va entre paréntesis al final del nombre («ANA KREMER (ESTADOS UNIDOS)»); la solicitud
+  ya dice «Pasaporte: … · sin cédula colombiana» desde #A141. Si aparecen más casos, el siguiente paso sería una columna «Nacionalidad»
+  que solo cambien los administradores (medio día).
+
+**Lo que no cubre, a propósito:** PPT y cédula de extranjería (David: no le interesan), varios pasaportes en una misma fila y un campo de
+nacionalidad que llene quien pide el viaje.
+
+**Verificado:**
+- `tools/check-document-rules.cjs` (162 comprobaciones) ejecuta las funciones reales del panel con un DOM mínimo:
+  - el perfil con pasaporte puede repetir el correo, con aviso y sin bloqueo;
+  - dos filas con cédula y el mismo correo siguen bloqueadas, y el documento repetido también;
+  - la fila con cédula de quien tiene perfil con pasaporte se puede editar;
+  - «Duplicados» no cuenta al perfil con pasaporte y sí a dos filas con cédula.
+- En la hoja de producción (9-dic, solo lectura), el único caso es Ana: dos filas con el mismo correo («(Latam)» y «(avianca)»). Las demás
+  filas con paréntesis dicen «(EXTERNO)».
+- `npm run verify` en verde.
+
+**Despliegue:** pegar `AdminSidebar.html` en el editor de Apps Script y guardar: el sidebar de la hoja lo toma de inmediato. Para el panel
+móvil, crear la versión nueva del web app. No toca `Code.gs` ni el frontend: el push no cambia la app (`version.json` igual).
+Después, en la segunda fila de Ana: *Pasaporte*, el nombre como sale en ese pasaporte y la nacionalidad entre paréntesis.

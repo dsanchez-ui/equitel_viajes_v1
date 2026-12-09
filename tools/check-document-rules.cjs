@@ -340,6 +340,49 @@ function main() {
   ok(/id="f_tipoDoc"/.test(sb) && /id="f_pasaporte"/.test(sb) && /tipoDocumento: isPassportDocType\(\) \? 'PASAPORTE' : 'CC'/.test(sb) && /attachDocIdInput\('f_cedula'\)/.test(sb),
     'Gestión de Usuarios tiene el tipo de documento y el número de pasaporte');
 
+  // #A142: otra nacionalidad = una fila aparte por pasaporte con el MISMO correo. Se ejecutan las funciones reales del panel
+  // (checkDuplicates, isPassportProfileGroup) con un DOM mínimo y una lista de usuarios de prueba.
+  {
+    const grab = (name) => {
+      const start = sb.indexOf('function ' + name + '(');
+      ok(start > -1, 'el panel tiene ' + name);
+      let depth = 0, i = sb.indexOf('{', start);
+      for (; i < sb.length; i++) { if (sb[i] === '{') depth++; else if (sb[i] === '}' && --depth === 0) break; }
+      return sb.slice(start, i + 1);
+    };
+    const harness = new Function('fields', 'allUsers', 'currentEditing', 'docType', [
+      'var alerts = {}; var btnSave = { disabled: false, title: "" };',
+      'var document = { getElementById: function(id) { if (id === "btnSave") return btnSave; return { value: fields[id] || "" }; } };',
+      'function renderDupeAlert(id, match, type, headline) { alerts[id] = match ? { type: type, headline: headline } : null; }',
+      'function isPassportDocType() { return docType === "PASAPORTE"; }',
+      grab('normalizeDocId'), grab('cleanDocIdValue'), grab('checkDuplicates'), grab('isPassportProfileGroup'),
+      'checkDuplicates();',
+      'return { alerts: alerts, blocked: btnSave.disabled, isPassportProfileGroup: isPassportProfileGroup };'
+    ].join('\n'));
+    const users = [
+      { cedula: '52111222', nombre: 'ANA PRUEBA', correo: 'ana@equitel.com.co', tipoDocumento: 'CC' },
+      { cedula: 'PE0123456', nombre: 'ANA PRUEBA KREMER', correo: 'ana@equitel.com.co', tipoDocumento: 'PASAPORTE' },
+      { cedula: '80111222', nombre: 'OTRA PERSONA', correo: 'otra@equitel.com.co', tipoDocumento: 'CC' }
+    ];
+    // Crear el perfil con pasaporte de alguien que ya tiene su fila con cédula: se puede guardar, con un aviso.
+    let r = harness({ f_cedula: 'US987654', f_correo: 'otra@equitel.com.co', f_nombre: 'OTRA PERSONA SMITH' }, users, null, 'PASAPORTE');
+    ok(!r.blocked && r.alerts.dupe_correo && r.alerts.dupe_correo.type === 'warn', 'un perfil con pasaporte puede repetir el correo de la fila con cédula (aviso, no bloqueo)');
+    // Una segunda fila con cédula y el mismo correo sigue bloqueada.
+    r = harness({ f_cedula: '79000111', f_correo: 'otra@equitel.com.co', f_nombre: 'OTRA PERSONA' }, users, null, 'CC');
+    ok(r.blocked && r.alerts.dupe_correo.type === 'block', 'dos filas con cédula y el mismo correo siguen bloqueadas');
+    // Editar la fila con cédula de quien ya tiene un perfil con pasaporte: no se bloquea por el correo.
+    r = harness({ f_cedula: '52111222', f_correo: 'ana@equitel.com.co', f_nombre: 'ANA PRUEBA' }, users, '52111222', 'CC');
+    ok(!r.blocked, 'la fila con cédula se puede editar aunque su perfil con pasaporte comparta el correo');
+    // El mismo documento sigue bloqueado, aunque sea un pasaporte.
+    r = harness({ f_cedula: 'pe 0123456', f_correo: 'nuevo@equitel.com.co', f_nombre: 'X' }, users, null, 'PASAPORTE');
+    ok(r.blocked, 'un documento repetido sigue bloqueado');
+    // El escaneo de duplicados no lista a la misma persona con su pasaporte, pero sí a dos filas con cédula.
+    const g = r.isPassportProfileGroup;
+    ok(g({ users: [{ cedula: '52111222' }, { cedula: 'PE0123456' }] }) === true, 'el escaneo de duplicados no cuenta el perfil con pasaporte de la misma persona');
+    ok(g({ users: [{ cedula: '52111222' }, { cedula: '80111222' }] }) === false, 'el escaneo sigue mostrando dos filas con cédula y el mismo correo');
+    ok(/data\.byCorreo = byCorreo\.filter\(function\(g\) \{ return !isPassportProfileGroup\(g\); \}\)/.test(sb), 'el escaneo filtra esos grupos antes de dibujar y contar');
+  }
+
   if (failures > 0) {
     console.error(`\n✗ Documento de identidad (#A141): ${failures} falla(s), ${passes} bien.`);
     process.exit(1);

@@ -205,6 +205,11 @@ Abre un panel lateral a la derecha con **6 pestañas**. Esta es la herramienta p
 
 **Tipo de documento y número de pasaporte** (#A141): *Cédula de ciudadanía* o *Pasaporte (no tiene cédula colombiana)*. Con pasaporte, el campo de la cédula se llama «Número de pasaporte» y acepta letras (de 5 a 20 letras y números). Quien tiene cédula puede tener además su **número de pasaporte** (opcional); al editar, solo se guarda si lo tocas.
 
+**Otra nacionalidad** (#A142): quien viaja a veces con el pasaporte de otro país tiene **una fila aparte** con *Pasaporte*, el nombre
+como sale en ese pasaporte y la nacionalidad entre paréntesis («ANA KREMER (ESTADOS UNIDOS)»), y **el mismo correo** de su fila de
+siempre. El panel lo permite solo si una de las dos filas es un pasaporte, y lo avisa. Las notificaciones llegan a ese correo, y el PIN
+es el de la primera fila. En «Duplicados» estas filas no aparecen.
+
 **Unidad de negocio** (#A135): la lista tiene las unidades de «CDS vs UDEN». Al editar, solo se guarda si la cambias: si la que estaba escrita en la hoja no es una de la lista, el formulario lo avisa en rojo para que elijas la correcta. «— Sin unidad —» la borra (el portal se la preguntará a la persona la primera vez que sea primer pasajero).
 
 **Cómo agregar aprobadores a un usuario:**

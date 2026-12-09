@@ -510,6 +510,19 @@ setScriptProperty('SUPER_ADMIN_EMAILS', '[&quot;dsanchez@equitel.com.co&quot;,&q
 <p><strong>Tipo de documento</strong> (#A141) — <em>Cédula de ciudadanía</em> o <em>Pasaporte (no tiene cédula colombiana)</em>. Con pasaporte, el campo de arriba pasa a llamarse «Número de pasaporte» y acepta letras: ese número es su documento en toda la plataforma (con él se busca en el formulario de solicitudes, y la solicitud dice «Pasaporte … · sin cédula colombiana»). Si alguien se registró con pasaporte y después saca la cédula de extranjería o la colombiana, se le cambia el tipo y el número aquí.</p>
 </li>
 <li>
+<p><strong>Otra nacionalidad</strong> (#A142) — Si alguien viaja a veces con el pasaporte de otro país (por ejemplo, según la aerolínea), se le
+crea <strong>una fila aparte</strong> con <strong>+ Nuevo</strong>:</p>
+<ul>
+<li><strong>Tipo de documento:</strong> <em>Pasaporte</em>, con el número de ese pasaporte.</li>
+<li><strong>Nombre:</strong> como sale en ese pasaporte, con la nacionalidad entre paréntesis al final, por ejemplo «ANA KREMER (ESTADOS UNIDOS)».</li>
+<li><strong>El mismo correo</strong> de su fila de siempre: el panel avisa que el correo ya está en otra fila y deja guardar, porque es la misma
+persona. Las notificaciones le llegan a ese correo y entra a la plataforma con el PIN de siempre.</li>
+<li>La misma fecha de nacimiento, el mismo aprobador y la misma unidad.</li>
+</ul>
+<p>Quien pide el viaje escribe el número del documento con el que va a viajar, y la solicitud muestra ese nombre, el pasaporte y la
+nacionalidad. Al comprar el tiquete, el paréntesis no va en el nombre. En «Duplicados», estas filas no aparecen como un error.</p>
+</li>
+<li>
 <p><strong>Número de pasaporte (opcional)</strong> (#A141) — Solo para quien tiene cédula. Lo ves en el detalle de cada solicitud, junto a la fecha de nacimiento y el celular, para comprar tiquetes internacionales sin pedírselo. El viajero también lo puede dar en el formulario de un viaje internacional (se guarda una sola vez); cuando renueve el pasaporte, se cambia aquí. Al editar, solo se guarda si lo tocas.</p>
 </li>
 <li>

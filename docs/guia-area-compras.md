@@ -363,6 +363,17 @@ El formulario tiene tres ayudas integradas para evitar errores típicos al gesti
 
 - **Tipo de documento** (#A141) — *Cédula de ciudadanía* o *Pasaporte (no tiene cédula colombiana)*. Con pasaporte, el campo de arriba pasa a llamarse «Número de pasaporte» y acepta letras: ese número es su documento en toda la plataforma (con él se busca en el formulario de solicitudes, y la solicitud dice «Pasaporte … · sin cédula colombiana»). Si alguien se registró con pasaporte y después saca la cédula de extranjería o la colombiana, se le cambia el tipo y el número aquí.
 
+- **Otra nacionalidad** (#A142) — Si alguien viaja a veces con el pasaporte de otro país (por ejemplo, según la aerolínea), se le
+  crea **una fila aparte** con **+ Nuevo**:
+  - **Tipo de documento:** *Pasaporte*, con el número de ese pasaporte.
+  - **Nombre:** como sale en ese pasaporte, con la nacionalidad entre paréntesis al final, por ejemplo «ANA KREMER (ESTADOS UNIDOS)».
+  - **El mismo correo** de su fila de siempre: el panel avisa que el correo ya está en otra fila y deja guardar, porque es la misma
+    persona. Las notificaciones le llegan a ese correo y entra a la plataforma con el PIN de siempre.
+  - La misma fecha de nacimiento, el mismo aprobador y la misma unidad.
+
+  Quien pide el viaje escribe el número del documento con el que va a viajar, y la solicitud muestra ese nombre, el pasaporte y la
+  nacionalidad. Al comprar el tiquete, el paréntesis no va en el nombre. En «Duplicados», estas filas no aparecen como un error.
+
 - **Número de pasaporte (opcional)** (#A141) — Solo para quien tiene cédula. Lo ves en el detalle de cada solicitud, junto a la fecha de nacimiento y el celular, para comprar tiquetes internacionales sin pedírselo. El viajero también lo puede dar en el formulario de un viaje internacional (se guarda una sola vez); cuando renueve el pasaporte, se cambia aquí. Al editar, solo se guarda si lo tocas.
 
 - **Unidad de negocio** (#A135) — Lista con las unidades de «CDS vs UDEN». Al editar solo se guarda si la cambias; si la escrita en la hoja no es una de la lista, el formulario lo avisa en rojo. Vacía, el portal se la pregunta a la persona la primera vez que es primer pasajero.

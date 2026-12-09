@@ -207,6 +207,15 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     (`TIPO DOCUMENTO PASAJEROS (JSON)`), nunca el navegador para un registrado.
   - No cubre la cédula de extranjería (numérica: se registra como cédula) ni cambia la columna G de quienes aprueba alguien al cambiarle el
     documento (se usa «Reemplazar», como con una cédula). Gemelo `utils/document.ts`; `tools/check-document-rules.cjs`.
+  - **Otra nacionalidad = una fila aparte por pasaporte, con el mismo correo** (#A142; Laura y David, 9-dic, caso de Ana Ochoa).
+    - La fila lleva *Pasaporte*, el nombre como sale en ese pasaporte y la nacionalidad entre paréntesis («ANA KREMER (ESTADOS
+      UNIDOS)»). Quien pide escribe el número del documento con el que viaja.
+    - El ingreso y el PIN usan la **primera** fila con ese correo; las notificaciones van al mismo correo.
+    - El panel deja repetir el correo **solo si una de las filas es un pasaporte** (entre cédulas sigue bloqueando), y «Duplicados» no
+      las cuenta.
+    - **David no quiere más que esto** (*«no quiero complejizarlo más de lo estrictamente necesario»*): ni PPT ni cédula de
+      extranjería, ni varios pasaportes en una fila, ni un campo de nacionalidad que llene quien pide el viaje. Si aparecen más casos,
+      lo siguiente sería una columna «Nacionalidad» que solo cambien los administradores.
 - **Saltar la etapa de aprobación: solo Yurani Prieto y David Sánchez** (#A77, pedido de
   Yurani, 2026-09-14). Es una lista fija en el código (`SKIP_APPROVAL_ALLOWED`) y además
   deben ser administradores. **No depende del rol superadmin**: dar superadmin a alguien
@@ -952,20 +961,12 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-09)
 
-- **Pedido de Laura (9-dic, chat con David): más tipos de documento y la nacionalidad.** Espera la decisión de David.
-  - **Los casos:**
-    - un viajero tiene **PPT** (Permiso por Protección Temporal) y la solicitud decía CC;
-    - Ana Ochoa viaja con dos nacionalidades según la aerolínea. Hoy tiene dos filas en USUARIOS con el mismo correo: la del
-      documento colombiano y «ANA KREMER (avianca)», con el número de su otro pasaporte.
-  - **Evaluación (9-dic), sobre lo de #A141:**
-    - tipos **CC, CE, PPT y Pasaporte**: CE y PPT son numéricos, así que solo falta poder decir cuál es (selector en Gestión de Usuarios
-      y en el formulario para externos, rótulos y validación); medio día;
-    - **Nacionalidad**: columna nueva en USUARIOS (vacía = colombiana), campo en Gestión de Usuarios, campo para externos en el
-      formulario (con la lista de países de `CIUDADES DEL MUNDO`) y `NACIONALIDAD PASAJEROS (JSON)` en la solicitud; medio día a un día;
-    - **doble nacionalidad**: se mantienen dos perfiles, cada uno con su documento, el nombre como sale en ese documento y su
-      nacionalidad; quien pide escribe el número del documento con el que viaja. Un perfil con varios documentos que se elija por
-      solicitud toca la identidad de la persona (columna A, aprobaciones, PIN): unos 3 días, no recomendado.
-  - **Ya se puede hoy:** marcar la segunda fila de Ana como «Pasaporte» en Gestión de Usuarios (#A141).
+- **#A142 (otra nacionalidad = una fila aparte con el mismo correo; pedido de Laura del 9-dic): en `main`, PENDIENTE DE PEGAR
+  `AdminSidebar.html`.** Solo cambia el panel de Gestión de Usuarios. Al pegarlo y guardar, el sidebar de la hoja lo toma de inmediato; el
+  panel móvil, con la versión nueva del web app. No toca `Code.gs` ni el frontend.
+  - **Después, Laura** edita la segunda fila de Ana: *Pasaporte*, el nombre como sale en ese pasaporte y la nacionalidad entre paréntesis
+    (hoy dice «ANA KREMER (avianca)»).
+  - El mensaje para Laura lo manda David. #A141 está publicado desde el 4-dic y nadie lo ha usado todavía (verificado el 9-dic).
 - **Revisión de la hoja de producción del 5-dic** (solo lectura, con el token del reporte diario; para el reporte de David):
   - **#A136 funciona en uso real:** SOL-000828 (2-dic) pasó con OT sin esperar al CFO (`policyOtExempt` en `EVENTOS_JSON`).
   - **#A139 funciona en uso real:** SOL-000834 a 840 (3 y 4-dic) tienen `DECLARACION SIN OT`. SOL-000837, sin OT y fuera de plazo,

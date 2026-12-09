@@ -1988,17 +1988,24 @@
       var others = allUsers.filter(function(u) { return u.cedula !== currentEditing; });
 
       var matchCed = cedula ? others.find(function(u) { return normalizeDocId(u.cedula) === normalizeDocId(cedula); }) : null;
-      var matchEmail = correo ? others.find(function(u) { return u.correo === correo; }) : null;
+      var emailMatches = correo ? others.filter(function(u) { return u.correo === correo; }) : [];
+      var matchEmail = emailMatches[0] || null;
       var matchNombre = nombre ? others.find(function(u) { return u.nombre.toUpperCase() === nombre; }) : null;
+      // #A142: quien tiene otra nacionalidad tiene una fila aparte por cada pasaporte, con el MISMO correo (las notificaciones
+      // llegan ahí y entra con el PIN de su primera fila). El correo repetido se permite solo si esta fila o todas las otras con
+      // ese correo son perfiles con pasaporte; entre dos filas con cédula sigue bloqueando.
+      var emailPassportPair = !!matchEmail && (isPassportDocType() || emailMatches.every(function(u) { return u.tipoDocumento === 'PASAPORTE'; }));
 
       renderDupeAlert('dupe_cedula', matchCed, 'block', isPassportDocType() ? '⚠️ Este documento ya está registrado' : '⚠️ Esta cédula ya está registrada');
-      renderDupeAlert('dupe_correo', matchEmail, 'block', '⚠️ Este correo ya está registrado');
+      renderDupeAlert('dupe_correo', matchEmail, emailPassportPair ? 'warn' : 'block', emailPassportPair
+        ? 'ℹ️ Este correo ya está en otra fila: queda como otro perfil de la misma persona, con su pasaporte (mismo correo y mismo PIN)'
+        : '⚠️ Este correo ya está registrado');
       renderDupeAlert('dupe_nombre', matchNombre, 'warn', 'ℹ️ Ya existe un usuario con este nombre (puede ser homónimo)');
 
-      // Bloquea botón Guardar si hay duplicado en cédula o correo
+      // Bloquea botón Guardar si hay duplicado en cédula o correo (#A142: no si es el perfil con pasaporte de la misma persona)
       var btnSave = document.getElementById('btnSave');
       if (btnSave) {
-        var blocked = !!matchCed || !!matchEmail;
+        var blocked = !!matchCed || (!!matchEmail && !emailPassportPair);
         btnSave.disabled = blocked;
         btnSave.title = blocked ? 'Resuelve los duplicados antes de guardar' : '';
       }
@@ -2256,6 +2263,11 @@
       container.innerHTML = '<div class="loading">Escaneando USUARIOS...</div>';
       gsRun()
         .withSuccessHandler(function(data) {
+          // #A142: el perfil con pasaporte de quien tiene otra nacionalidad comparte el correo con su fila de siempre a
+          // propósito. No es un duplicado: se saca de la lista (y del contador) para que nadie lo borre por error.
+          var byCorreo = (data && data.byCorreo) || [];
+          data.byCorreo = byCorreo.filter(function(g) { return !isPassportProfileGroup(g); });
+          data.passportProfileGroups = byCorreo.length - data.byCorreo.length;
           duplicates = data;
           renderDuplicates();
           updateDuplicateBadge();
@@ -2264,6 +2276,18 @@
           container.innerHTML = '<div class="empty">Error: ' + err.message + '</div>';
         })
         .usuarios_findDuplicates();
+    }
+
+    // #A142: un grupo de filas con el mismo correo es «la misma persona con otro pasaporte» si, de esas filas, a lo sumo una
+    // no es un perfil con pasaporte (la de su cédula) y las demás sí lo son.
+    function isPassportProfileGroup(group) {
+      var users = (group && group.users) || [];
+      if (users.length < 2 || !allUsers || !allUsers.length) return false;
+      var notPassport = users.filter(function(u) {
+        var full = allUsers.find(function(a) { return normalizeDocId(a.cedula) === normalizeDocId(u.cedula); });
+        return !(full && full.tipoDocumento === 'PASAPORTE');
+      });
+      return notPassport.length <= 1;
     }
 
     function updateDuplicateBadge() {
@@ -2283,12 +2307,17 @@
       if (!duplicates) { container.innerHTML = ''; return; }
 
       var totalGroups = duplicates.byCedula.length + duplicates.byCorreo.length + duplicates.byNombre.length;
+      // #A142: los perfiles con pasaporte de la misma persona no cuentan como duplicado; se dice cuántos hay.
+      var passportNote = duplicates.passportProfileGroups > 0
+        ? '<div style="font-size:12px;color:#475569;margin:0 0 10px;">ℹ️ ' + duplicates.passportProfileGroups
+          + ' correo(s) con un perfil aparte por otro pasaporte de la misma persona: no es un duplicado.</div>'
+        : '';
       if (totalGroups === 0) {
-        container.innerHTML = '<div class="empty" style="color:#065f46;background:#d1fae5;border:1px solid #a7f3d0;border-radius:6px;padding:15px;">✓ Sin duplicados detectados.</div>';
+        container.innerHTML = passportNote + '<div class="empty" style="color:#065f46;background:#d1fae5;border:1px solid #a7f3d0;border-radius:6px;padding:15px;">✓ Sin duplicados detectados.</div>';
         return;
       }
 
-      var html = '';
+      var html = passportNote;
       html += renderDuplicateSection('Duplicados por cédula', 'cedula', duplicates.byCedula,
         'Dos o más filas comparten la misma cédula. Esto rompe los lookups porque _findUsuarioRowByCedula_ solo devuelve la primera.');
       html += renderDuplicateSection('Duplicados por correo', 'correo', duplicates.byCorreo,
