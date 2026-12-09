@@ -961,12 +961,13 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-09)
 
-- **#A142 (otra nacionalidad = una fila aparte con el mismo correo; pedido de Laura del 9-dic): en `main`, PENDIENTE DE PEGAR
-  `AdminSidebar.html`.** Solo cambia el panel de Gestión de Usuarios. Al pegarlo y guardar, el sidebar de la hoja lo toma de inmediato; el
-  panel móvil, con la versión nueva del web app. No toca `Code.gs` ni el frontend.
-  - **Después, Laura** edita la segunda fila de Ana: *Pasaporte*, el nombre como sale en ese pasaporte y la nacionalidad entre paréntesis
-    (hoy dice «ANA KREMER (avianca)»).
-  - El mensaje para Laura lo manda David. #A141 está publicado desde el 4-dic y nadie lo ha usado todavía (verificado el 9-dic).
+- **#A142 (otra nacionalidad = una fila aparte con el mismo correo; pedido de Laura del 9-dic): DESPLEGADO el 9-dic.** David pegó
+  `AdminSidebar.html` y publicó la versión nueva del web app; el panel móvil publicado ya trae el cambio (verificado). David le mandó a
+  Laura el mensaje con cómo usar #A141 y #A142.
+  - **Le toca a Laura:** editar la segunda fila de Ana (hoy «ANA KREMER (avianca)») y dejarla con *Pasaporte*, el nombre como sale en ese
+    pasaporte y la nacionalidad entre paréntesis.
+  - **Para revisar en la próxima exportación:** que aparezcan las columnas `Tipo Documento` de USUARIOS y `TIPO DOCUMENTO PASAJEROS (JSON)`.
+    Se crean con el primer uso; hasta el 9-dic nadie había usado #A141.
 - **Revisión de la hoja de producción del 5-dic** (solo lectura, con el token del reporte diario; para el reporte de David):
   - **#A136 funciona en uso real:** SOL-000828 (2-dic) pasó con OT sin esperar al CFO (`policyOtExempt` en `EVENTOS_JSON`).
   - **#A139 funciona en uso real:** SOL-000834 a 840 (3 y 4-dic) tienen `DECLARACION SIN OT`. SOL-000837, sin OT y fuera de plazo,
@@ -999,7 +1000,7 @@ autorización) y verificar antes de crear una versión nueva del web app.
 - **#A141 (cédula o pasaporte; número de pasaporte de quien tiene cédula; pedido de Laura): DESPLEGADO el 4-dic.** David pegó `Code.gs` y
   `AdminSidebar.html` y publicó la versión nueva; después, el push del frontend. **Verificado el 9-dic:** el panel móvil publicado trae
   «Tipo de documento» y el frontend vivo es `ea4d4c38`. **Nadie lo ha usado todavía:** no existe ninguna de sus columnas, porque se crean
-  con el primer uso. Falta avisarle a Laura:
+  con el primer uso. **David ya le avisó a Laura (9-dic)** de esto:
   - en Gestión de Usuarios, «Tipo de documento» (cédula o pasaporte);
   - en los viajes internacionales, el número de pasaporte opcional en el formulario, y en el detalle, junto a la fecha de nacimiento.
 - **cross-spawn (dependencia de `serve`, en la imagen de producción): desde el 13-dic**, override a la **7.1.1** (no la 7.1.0: la alerta

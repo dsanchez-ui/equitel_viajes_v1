@@ -4789,7 +4789,8 @@ se pide). Cambiar el documento de alguien que **aprueba** a otros no cambia la c
 la señora Ana, dependiendo la aerolínea, viaja con 2 nacionalidades»*; *«sería tipo de documento y nacionalidad»*). Decisión de David
 (9-dic): solo cédula o pasaporte (*«lo que se solicita en un viaje es la cédula si es nacional o el pasaporte si es internacional»*;
 nada de PPT ni cédula de extranjería) y **lo más simple**: una fila aparte en USUARIOS por cada pasaporte extra, como ya se hacía con
-Ana, *«sin que nos complique la gestión»*. · **Estado:** en `main`, **pendiente de pegar `AdminSidebar.html`**.
+Ana, *«sin que nos complique la gestión»*. · **Estado:** **desplegado el 9-dic** (David pegó `AdminSidebar.html` y publicó la versión
+nueva del web app).
 
 **Síntoma:** para registrar a alguien con otra nacionalidad se crea una segunda fila en USUARIOS con su otro pasaporte y **el mismo
 correo** (así está Ana desde antes). Pero Gestión de Usuarios no dejaba guardar: «⚠️ Este correo ya está registrado» apagaba el botón
@@ -4827,3 +4828,6 @@ nacionalidad que llene quien pide el viaje.
 **Despliegue:** pegar `AdminSidebar.html` en el editor de Apps Script y guardar: el sidebar de la hoja lo toma de inmediato. Para el panel
 móvil, crear la versión nueva del web app. No toca `Code.gs` ni el frontend: el push no cambia la app (`version.json` igual).
 Después, en la segunda fila de Ana: *Pasaporte*, el nombre como sale en ese pasaporte y la nacionalidad entre paréntesis.
+- **Hecho el 9-dic.** David pegó `AdminSidebar.html` y creó la versión nueva; el panel móvil publicado ya trae `isPassportProfileGroup` y el
+  aviso nuevo (verificado en la página pública). David le mandó a Laura el mensaje con #A141 y #A142. Ajustar la segunda fila de Ana le
+  toca a Laura.
