@@ -1,9 +1,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useWorkTask } from '../utils/workTime';
-import { TravelRequest, SupportFile } from '../types';
+import { TravelRequest, SupportFile, InvoiceRegister } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
+import { InvoiceValidationModal } from './InvoiceValidationModal';
 
 interface SupportUploadModalProps {
   request: TravelRequest;
@@ -33,6 +34,24 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
   }, [loading]);
 
   const isProcessed = request.status === 'PROCESADO';
+
+  // #A143: las facturas registradas y «Validar valores». Si el servidor es anterior (no tiene la acción), no se muestra nada.
+  const [invoiceRegister, setInvoiceRegister] = useState<InvoiceRegister | null>(null);
+  const [showValidation, setShowValidation] = useState(false);
+  const loadInvoiceRegister = () => {
+    gasService.getInvoiceRegister(request.requestId)
+      .then(setInvoiceRegister)
+      .catch((e) => { console.warn('getInvoiceRegister (#A143):', e); setInvoiceRegister(null); });
+  };
+  useEffect(() => {
+    if (!isProcessed) loadInvoiceRegister();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request.requestId]);
+  const registeredSlotOf = (fileId: string): number | null =>
+    invoiceRegister?.files.find(f => f.id === fileId)?.registeredSlot ?? null;
+  const unregisteredPdfs = invoiceRegister
+    ? invoiceRegister.files.filter(f => f.registeredSlot === null && (/pdf/i.test(f.mimeType) || /\.pdf$/i.test(f.name))).length
+    : 0;
 
   // Existing files from Drive (non-reservation files = facturas/soportes)
   const existingFiles: SupportFile[] = (request.supportData?.files || []).filter(f => !f.isReservation);
@@ -142,10 +161,24 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
         await gasService.deleteOptionFile(fileId);
       }
 
+      const savedMsg = `${pendingFiles.length > 0 ? pendingFiles.length + ' archivo(s) subido(s). ' : ''}${filesToDelete.size > 0 ? filesToDelete.size + ' archivo(s) eliminado(s).' : ''}`;
+      const uploadedPdf = pendingFiles.some(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+      if (invoiceRegister && invoiceRegister.canRegister && uploadedPdf) {
+        // #A143: de una vez, «Validar valores» de las facturas que acaba de subir.
+        setDialog({
+          isOpen: true,
+          title: 'Cambios Guardados',
+          message: savedMsg + '\n\n¿Validar ahora los valores de las facturas? La plataforma las lee y usted revisa antes de registrar.',
+          type: 'CONFIRM',
+          onConfirm: () => { closeDialog(); setPendingFiles([]); setFilesToDelete(new Set()); setShowValidation(true); },
+          onCancel: () => { closeDialog(); onSuccess(); }
+        });
+        return;
+      }
       setDialog({
         isOpen: true,
         title: 'Cambios Guardados',
-        message: `${pendingFiles.length > 0 ? pendingFiles.length + ' archivo(s) subido(s). ' : ''}${filesToDelete.size > 0 ? filesToDelete.size + ' archivo(s) eliminado(s).' : ''}`,
+        message: savedMsg,
         type: 'SUCCESS',
         onConfirm: () => {
           closeDialog();
@@ -258,6 +291,13 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
         onCancel={dialog.onCancel}
       />
 
+      {showValidation && (
+        <InvoiceValidationModal
+          requestId={request.requestId}
+          onClose={() => { setShowValidation(false); onSuccess(); }}
+        />
+      )}
+
       <div className="fixed inset-0 z-[70] overflow-y-auto" role="dialog" aria-modal="true">
         <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
           <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onClick={handleClose}></div>
@@ -300,6 +340,11 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
                           </a>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
+                          {registeredSlotOf(file.id) !== null && (
+                            <span className="text-[10px] font-semibold text-green-700 bg-green-50 border border-green-200 rounded px-1.5 py-0.5" title="Registrada con «Validar valores» o escrita en la hoja">
+                              Factura {registeredSlotOf(file.id)}
+                            </span>
+                          )}
                           <span className="text-xs text-gray-400">{new Date(file.date).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}</span>
                           {!isProcessed && (
                             <button
@@ -383,6 +428,18 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
 
             {/* Action Buttons */}
             <div className="mt-5 space-y-3">
+              {/* #A143: leer las facturas subidas y registrarlas (el área de compras revisa antes). */}
+              {!isProcessed && invoiceRegister && invoiceRegister.canRegister && unregisteredPdfs > 0 && !hasChanges && (
+                <button
+                  type="button"
+                  onClick={() => setShowValidation(true)}
+                  disabled={loading}
+                  data-validate-invoices
+                  className="w-full inline-flex justify-center rounded-md shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 disabled:opacity-50 sm:text-sm"
+                >
+                  🧾 Validar valores ({unregisteredPdfs} PDF sin registrar)
+                </button>
+              )}
               {!isProcessed && hasChanges && (
                 <button
                   type="button"

@@ -30,7 +30,7 @@ archivos; Gmail para notificaciones.
 2. **Verificar siempre antes de proponer un push:** `npm run verify` (typecheck +
    sintaxis del backend + paridad del validador de OT + reglas de fecha de
    nacimiento, de celular, de documento (cédula o pasaporte), de costos, de aerolínea/canal y de tarifa + estadísticas de compra +
-   facturas por cerrar y por revisar + aprobación del CFO por la política + informe mensual +
+   facturas por cerrar y por revisar + lectura de facturas + aprobación del CFO por la política + informe mensual +
    rastreo de precios + velocidad y análisis de ahorro + cambios de viaje + avisos a los aprobadores, «Mis aprobaciones» y la línea de tiempo + soporte del costo + desglose del presupuesto con OT + reporte en Excel de una unidad + centros de costos de otra unidad + administración de usuarios y panel móvil + enlaces con dominio + medición del uso + manuales publicados + build + un solo archivo JavaScript con su `version.json`). Debe salir en verde.
    Para probar la app tal cual quedará, antes del push: `npm run prueba:local -- --base "<exportación .xlsx>"`
    (entorno local con el `Code.gs` real y una copia en memoria; ningún correo sale; ver `tools/entorno-prueba/README.md`).
@@ -70,7 +70,7 @@ archivos; Gmail para notificaciones.
 ```bash
 npm install          # regenerar SIEMPRE por máquina — ver MIGRACION.md
 npm run dev          # servidor de desarrollo, puerto 3000
-npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + documento/pasaporte + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + medición del uso + manuales + build + un solo .js y version.json  ← antes de cualquier push
+npm run verify       # typecheck + sintaxis backend + OT + fecha nac. + celular + documento/pasaporte + costos + compras + aerolínea/canal + tarifa + facturas por cerrar + lectura de facturas + aprobación del CFO + informe mensual + rastreo de precios + caché y análisis de ahorro + cambios de viaje + aprobaciones y línea de tiempo + soporte del costo + desglose con OT + reporte de unidad + centros de costos de otra unidad + administración de usuarios + medición del uso + manuales + build + un solo .js y version.json  ← antes de cualquier push
 npm run prueba:local -- --base "/ruta/exportación.xlsx"   # entorno de prueba local: app de producción + Code.gs real sobre una copia; correos a una bandeja local
 npm run build        # build de producción a dist/
 npm run build:guia   # regenera los PDF de docs/ (requiere Chrome instalado)
@@ -338,6 +338,25 @@ Terminales alternos: `DENEGADO`, `ANULADO`. Especial: `PENDIENTE_ANALISIS_CAMBIO
     OMITIDO`). Si después se completa, pasa a listas para cerrar.
   - Revisar no escribe en la hoja ni envía correos. `cierreAutomaticoPorFacturas` solo borra el
     disparador de la primera versión, si alguien lo activó.
+- **Lectura de facturas: «Validar valores»** (#A143; pedido de Yurani, decisiones de David del 4-dic). En Soportes, la app **lee el PDF
+  en el navegador** y el área de compras **revisa, corrige y toca «Registrar»**: nada se registra solo (regla 7). Plan y medición:
+  [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md).
+  - **Sin librerías, sin IA y sin salir a internet** (#A62, #A96, #A108): `utils/pdfText.ts` saca el texto con `DecompressionStream` y la
+    tabla `ToUnicode` de cada página (Crystal Reports cambia los códigos de las letras en cada página). `utils/invoiceReader.ts` entiende
+    el formato de Aviatur, que es el 89 % de las facturas.
+  - **Nunca adivina:** si los conceptos no suman el «Total Factura», no propone nada y el área de compras escribe las cifras. Lo mismo con
+    otro proveedor o un PDF escaneado. Sin el rótulo «Total Factura», vale el total impreso solo si es igual a la suma de los conceptos.
+  - **Conceptos por separado** (David: la contadora revisa desde la hoja y no es administradora):
+    - el valor es la tarifa de la aerolínea o el valor del hotel; el cargo de Aviatur no va ahí;
+    - la columna de siempre (`VALOR PAGADO A AVIATUR Y/O IVA` / `IVA FACTURA n`) es total − valor;
+    - cuatro columnas por factura dicen de qué está hecha: `DESGLOSE F<n> IVA`, `· TASAS E IMPUESTOS`, `· CARGO AVIATUR`,
+      `· IVA CARGO AVIATUR`.
+  - **El servidor no confía en el navegador:** `registerInvoices` (administradores, bajo el candado) valida con la regla gemela
+    (`_normalizeInvoice_` ↔ `utils/invoice.ts`). Revisa que el PDF sea de la solicitud y que el número no esté registrado en esta ni en
+    otra («245-153345» = «245153345»). Solo escribe espacios vacíos: corregir una factura ya escrita se hace en la hoja.
+  - Solo en `APROBADO` y `RESERVADO`. Constancia en `LECTURA FACTURAS (JSON)` (lo leído y lo guardado, `edited`), evento
+    `invoicesRegisteredBy` y tarea de medición `registrar_facturas`. La app solo muestra el botón si el servidor responde
+    `getInvoiceRegister`.
 - **Rastreo de precios de tiquetes** (#A84, estudio de ~2 semanas pedido por Alejandro Gómez;
   diseño de David del 2026-10-07): compara lo cotizado con el precio del mercado en Google
   Flights. **Es un proyecto de Apps Script aparte** (`tools/comparador-precios/apps-script/`):
@@ -757,7 +776,7 @@ Detalle completo en `BUG_REPORT.md`. Lo que importa no volver a romper:
 
 | Hoja | Contenido |
 |---|---|
-| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `DECLARACION SIN OT` (#A139, quien creó sin OT confirmó que no se le cobra a ningún cliente), `TIPO DOCUMENTO PASAJEROS (JSON)` (#A141, `{documento: "PASAPORTE"}`, lo calcula el servidor) y `PASAPORTES PASAJEROS (JSON)` (#A141, el número de pasaporte de los externos con cédula), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
+| **Nueva Base Solicitudes** | Tabla principal de solicitudes. Columnas leídas por nombre en runtime, así que el orden puede cambiar. `FECHAS NACIMIENTO PASAJEROS (JSON)` guarda `{cédula: AAAA-MM-DD}` de los pasajeros externos (#A70). `CELULARES PASAJEROS (JSON)` guarda `{cédula: celular}` de externos (#A75); la crea el menú 8 (o el sistema, la primera vez que la necesita). `AEROLINEA`, `CANAL DE COMPRA` (#A82), `AVISO FACTURAS OMITIDO` (#A83), `AEROLINEA REGRESO` (#A85, solo si el regreso es con otra aerolínea), `HOTEL RESERVADO` y `CANAL DE COMPRA HOTEL` (#A94), y `TARIFA RECOMENDADA`, `TARIFA NOMBRE`, `TARIFA JUSTIFICACION` y `MALETA DE BODEGA` (#A95; la tarifa comprada sigue en `TIPO DE COMPRA DE TKT`), `VALOR COMPRA TIQUETES` y `VALOR COMPRA HOTEL` (#A102, lo pagado al comprar; no son la factura 1), `JUSTIFICACION ANTICIPACION`, `APROBACION CFO ANTICIPACION`, `REQUIERE APROB TARIFA` y `GRUPO MULTIDESTINO` (#A100), `CAMBIO PEDIDO (JSON)`, `PENALIDAD CAMBIO` y `REEMPLAZADA POR` (#A103), `SOPORTE COSTO (JSON)` (#A128, cada confirmación de costos con su soporte), `DESGLOSE F<n> IVA` / `· TASAS E IMPUESTOS` / `· CARGO AVIATUR` / `· IVA CARGO AVIATUR` (n = 1 a 6) y `LECTURA FACTURAS (JSON)` (#A143, las crea «Validar valores» la primera vez), `DECLARACION SIN OT` (#A139, quien creó sin OT confirmó que no se le cobra a ningún cliente), `TIPO DOCUMENTO PASAJEROS (JSON)` (#A141, `{documento: "PASAPORTE"}`, lo calcula el servidor) y `PASAPORTES PASAJEROS (JSON)` (#A141, el número de pasaporte de los externos con cédula), `CIUDAD REGRESO` (#A134), y `UNIDAD DEL VIAJERO`, `APROBADOR OTRA UNIDAD` y `APROBADO OTRA UNIDAD` (#A133, las crea el sistema la primera vez) van al final; las crea el menú *12. Columnas de compra y resumen de facturas* (o el sistema, la primera vez que las necesita). |
 | **USUARIOS** | Directorio de empleados y su aprobador. **Única fuente de verdad** desde 2026-04-24. ⚠️ A diferencia de la hoja principal, se lee y escribe **por posición** (PIN en la col 10, aprobadores 7–9): columnas nuevas **solo al final**. La columna `Fecha Nacimiento` (#A68) va después de las existentes y se accede **por nombre**: en producción quedó en la O (un valor suelto en N233 corrió la migración) y puede moverse a cualquier posición desde la M sin tocar código. La columna `Celular` (#A74, texto de 10 dígitos) sigue la misma regla: al final y por nombre. Igual `Unidad de negocio` (#A133, la unidad a la que pertenece, como en «CDS vs UDEN»; menú 17), que **sí** viaja al directorio (no es sensible), y `Nivel` (#A138, `OPERATIVO`/`DIRECTIVO`; menú 19), que no viaja. Ninguna de las dos viaja al directorio que recibe cada usuario. `Tipo Documento` (#A141, `PASAPORTE` o vacía = cédula; con pasaporte la columna A es el pasaporte, en celda de texto) y `Numero Pasaporte` (#A141, opcional, de quien tiene cédula; **no** viaja: solo el detalle de administradores) siguen la misma regla y las crea el sistema la primera vez. |
 | ~~INTEGRANTES~~ | **Eliminada en producción (2026-04-24).** El cableado legacy sigue en el código (#A50, limpieza pendiente). |
 | **MAESTROS** | Centros de costo. |
@@ -834,6 +853,7 @@ components/
   TripChangeContacts.tsx   A quién llamar después del plazo, en una frase o en un recuadro (#A106)
   ChangeControlPanel.tsx   Métricas → Cambios: costo de los cambios, penalidad y por unidad (#A103)
   InvoiceReviewPanel.tsx   Barra "Listas para cerrar" y "Facturas por revisar" del panel del analista (#A83)
+  InvoiceValidationModal.tsx  «Validar valores»: lee las facturas subidas, el área de compras corrige y registra (#A143)
   ReservationModal.tsx     Registrar reserva (+ guardado parcial, #A57)
   SupportUploadModal.tsx   Soportes post-aprobación
   PassportUploadModal.tsx  Pasaportes (viajes internacionales)
@@ -864,6 +884,9 @@ utils/document.ts          Cédula o pasaporte: normalizar el documento y valida
 utils/money.ts             Costos en pesos: formato, mínimo y valor pagado (gemelo de Code.gs, #A79, #A102)
 utils/purchase.ts          Aerolínea, canal de compra y hotel reservado (gemelo de Code.gs, #A82, #A94)
 utils/fare.ts              Tarifa del tiquete por noches y su justificación (gemelo de Code.gs, #A95)
+utils/pdfText.ts           Texto de un PDF sin librerías: FlateDecode con DecompressionStream y ToUnicode por página (#A143)
+utils/invoiceReader.ts     Lo que dice una factura de Aviatur: número, fecha, total y cada concepto; nunca adivina (#A143)
+utils/invoice.ts           La factura que se va a registrar: pesos, número, fecha y que sumen (gemelo de Code.gs, #A143)
 utils/otherUnit.ts         Centro de costos de otra unidad: qué unidad paga y la lista agrupada del formulario (gemelo de Code.gs, #A133)
 utils/changeWindow.ts      Plazo para pedir un cambio de viaje (gemelo de Code.gs, #A103; sin tiquete comprado, #A120)
 utils/stageTimeline.ts     Etapas de la solicitud con su hora, lo que tardó cada una y quién la tuvo (#A121)
@@ -884,6 +907,7 @@ tools/check-cost-rules.cjs        Reglas de costos en pesos; frontend y backend 
 tools/check-purchase-stats.cjs    Estadísticas de compra con una hoja sintética, festivos y permiso (#A80)
 tools/check-purchase-info-rules.cjs  Aerolínea, canal y hotel; frontend y backend coinciden (#A82, #A94)
 tools/check-invoice-review.cjs       Facturas listas para cerrar y por revisar con una hoja sintética; nada se cierra solo (#A83)
+tools/check-invoice-reader.cjs       Lectura de facturas: regla gemela, el lector con PDF sintéticos al estilo Crystal y el registro en la hoja (#A143)
 tools/check-price-tracking.cjs       Rastreo de precios: el proyecto aparte y Code.gs juntos sobre una hoja simulada (#A84)
 tools/check-savings-analysis.cjs     Caché del dashboard (alcance, invalidación, trozos, fallas) y cuentas de la proyección de ahorro (#A89, #A90)
 tools/check-webapp-links.cjs         Enlaces a páginas del web app con el dominio de Equitel (#A91)
@@ -904,7 +928,8 @@ tools/entorno-prueba/      Entorno de prueba local: build de producción + Code.
 tools/comparador-precios/  Comparador de precios (Google Flights vía SerpApi): prueba local y núcleo (comparador.cjs);
                            ignav.cjs + README-ignav.md: prueba de Ignav del 9-oct (descartada: no da las tarifas ni el equipaje bien)
 tools/comparador-precios/apps-script/  Proyecto de Apps Script APARTE del rastreo de precios (#A84): Rastreo.gs, manifiesto y guía
-tools/lector-facturas/     Prototipo del lector de facturas de Aviatur (Python, solo para medir; plan de lectura de facturas). Las facturas no van al repo
+tools/lector-facturas/     Medición del lector con facturas reales: medir_p0.py las baja (solo lectura, fuera del repo) y medir-ts.cjs corre el
+                           lector de la app; prototipo_lector.py es el primer prototipo (Python). Las facturas no van al repo
 scripts/build-guia.cjs     Genera el HTML y el PDF de las guías y los publica en public/manuales/ (#A130)
 public/manuales/           Lo que abre el botón «Ayuda»: copias exactas de docs/, con nombre fijo (#A130)
 docs/                      Guías (usuario, área de compras, técnica, hoja de cálculo), la infografía del
@@ -961,6 +986,38 @@ autorización) y verificar antes de crear una versión nueva del web app.
 
 ### Para retomar (estado al 2026-12-09)
 
+- **#A142 (otra nacionalidad = una fila aparte con el mismo correo; pedido de Laura del 9-dic): DESPLEGADO el 9-dic.** David pegó
+  `AdminSidebar.html` y publicó la versión nueva del web app; el panel móvil publicado ya trae el cambio (verificado). David le mandó a
+  Laura el mensaje con cómo usar #A141 y #A142.
+  - **Le toca a Laura:** editar la segunda fila de Ana (hoy «ANA KREMER (avianca)») y dejarla con *Pasaporte*, el nombre como sale en ese
+    pasaporte y la nacionalidad entre paréntesis.
+  - **Para revisar en la próxima exportación:** que aparezcan las columnas `Tipo Documento` de USUARIOS y `TIPO DOCUMENTO PASAJEROS (JSON)`.
+    Se crean con el primer uso; hasta el 9-dic nadie había usado #A141.
+- **Revisión de la hoja de producción del 5-dic** (solo lectura, con el token del reporte diario; para el reporte de David):
+  - **#A136 funciona en uso real:** SOL-000828 (2-dic) pasó con OT sin esperar al CFO (`policyOtExempt` en `EVENTOS_JSON`).
+  - **#A139 funciona en uso real:** SOL-000834 a 840 (3 y 4-dic) tienen `DECLARACION SIN OT`. SOL-000837, sin OT y fuera de plazo,
+    espera al CFO, como debe.
+  - **EL RASTREO DE PRECIOS NO ESTÁ ACTIVO.** `COMPARATIVO ESTADO` dice «TERMINADO» por `FIN_ESTUDIO` 2026-10-21, y la última búsqueda
+    de `COMPARATIVO PRECIOS` es del 21-oct. El `Rastreo.gs` nuevo sí está pegado: lleva 98 corridas en diciembre, todas sin buscar. **Falta
+    que David ejecute `activarRastreo`** en el proyecto aparte y revise que `COMPARATIVO ESTADO` deje de decir «TERMINADO».
+  - **LOS APROBADORES DE ENERGÍA PROYECTOS ESTÁN A MEDIAS** (ajuste de Yurani del 1-dic):
+    - Para 12 personas la columna G (cédula del aprobador) ya es la de Álvaro López Zubieta, pero H e I (correo y nombre, «auto») siguen
+      con Kelly Gómez. **La plataforma le pide el voto al correo de H** (`_getIntegrantesDataFromUsuarios_` → `approverEmail`), así que
+      su próxima solicitud le llegaría a Kelly. Desde el 28-nov ninguna fue a ella; la única de ese equipo, SOL-000825, le llegó a Álvaro.
+    - El **menú 4** («Recargar resoluciones (cols H, I)») recalcula H e I desde G. Simulado en solo lectura el 5-dic, cambiaría 14 filas:
+      esas 12 (Kelly → Álvaro) **y las de Kelly y Alejandra Bejarano mismas** (filas 395 y 399), cuya G apunta a Ana Ochoa y Alexandra
+      Olave mientras su H e I dicen Álvaro.
+    - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
+      después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
+- **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): en `main`, PENDIENTE DE DESPLEGAR.** Plan, decisiones y
+  medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en `BUG_REPORT.md` #A143.
+  - **Orden:** David pega `Code.gs` y crea la versión nueva del web app; después, el push. Las dos combinaciones funcionan: con el servidor de
+    antes, «Soportes» no muestra el botón.
+  - **Después:** avisarle a Laura (guía del área de compras §3.5) y a la contadora (columnas `DESGLOSE F<n> …`). Revisar en la constancia
+    `LECTURA FACTURAS (JSON)` cuánto corrige Laura lo leído (`edited`).
+  - **Medir con más facturas reales** (la red a Drive iba lenta el 9-dic):
+    `python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida <carpeta fuera del repo>` las baja de a 8 y deja `lista.json`; después,
+    `node tools/lector-facturas/medir-ts.cjs <esa carpeta>` corre el lector de la app y compara con lo que escribió Laura.
 - **#A142 (otra nacionalidad = una fila aparte con el mismo correo; pedido de Laura del 9-dic): DESPLEGADO el 9-dic.** David pegó
   `AdminSidebar.html` y publicó la versión nueva del web app; el panel móvil publicado ya trae el cambio (verificado). David le mandó a
   Laura el mensaje con cómo usar #A141 y #A142.

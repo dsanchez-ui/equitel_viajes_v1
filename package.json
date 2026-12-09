@@ -20,6 +20,7 @@
     "check:purchase-info": "node tools/check-purchase-info-rules.cjs",
     "check:fare": "node tools/check-fare-rules.cjs",
     "check:invoices": "node tools/check-invoice-review.cjs",
+    "check:invoice-reader": "node tools/check-invoice-reader.cjs",
     "check:policy": "node tools/check-policy-approval.cjs",
     "check:monthly": "node tools/check-monthly-report.cjs",
     "check:price-tracking": "node tools/check-price-tracking.cjs",
@@ -36,7 +37,7 @@
     "check:measurement": "node tools/check-measurement.cjs",
     "prueba:local": "node tools/entorno-prueba/servidor.cjs",
     "check:bundle": "node tools/check-single-bundle.cjs",
-    "verify": "npm run typecheck && npm run check:gas && npm run check:ot && npm run check:birthdate && npm run check:phone && npm run check:document && npm run check:cost && npm run check:purchase && npm run check:purchase-info && npm run check:fare && npm run check:invoices && npm run check:policy && npm run check:monthly && npm run check:price-tracking && npm run check:savings && npm run check:trip-change && npm run check:approvals && npm run check:cost-evidence && npm run check:costs-ot && npm run check:unit-report && npm run check:other-unit && npm run check:user-admin && npm run check:measurement && npm run check:links && npm run check:manuales && npm run build && npm run check:bundle"
+    "verify": "npm run typecheck && npm run check:gas && npm run check:ot && npm run check:birthdate && npm run check:phone && npm run check:document && npm run check:cost && npm run check:purchase && npm run check:purchase-info && npm run check:fare && npm run check:invoices && npm run check:invoice-reader && npm run check:policy && npm run check:monthly && npm run check:price-tracking && npm run check:savings && npm run check:trip-change && npm run check:approvals && npm run check:cost-evidence && npm run check:costs-ot && npm run check:unit-report && npm run check:other-unit && npm run check:user-admin && npm run check:measurement && npm run check:links && npm run check:manuales && npm run build && npm run check:bundle"
   },
   "dependencies": {
     "react": "^19.2.4",

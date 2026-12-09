@@ -3,6 +3,8 @@
 Uso (desde la raíz del repo; -E -P porque openpyxl está en el site del usuario):
   python3 -E -P tools/lector-facturas/medir_p0.py --base "/ruta/exportación.xlsx" --salida /ruta/fuera/del/repo [--n 60] [--semilla 7]
       [--google ~/Documents/VSC/AgentTest/ReporteDiario/herramientas]
+  o, sin exportación, leyendo la hoja de producción (solo lectura, con el mismo token):
+  python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida /ruta/fuera/del/repo
 
 - Toma de la exportación las facturas de Aviatur ya escritas cuyo PDF está en SOPORTES (JSON) con el mismo número.
 - Baja cada PDF con la clase Google() del reporte diario (token de SOLO LECTURA de David, regla global de ~/.claude/CLAUDE.md),
@@ -61,9 +63,58 @@ def facturas_escritas(base):
     return out
 
 
+def fecha_iso(s):
+    s = str(s or '').strip()
+    m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})', s)
+    return f'{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}' if m else s[:10]
+
+
+def facturas_escritas_viva(g, nombre='Sistema Tiquetes Equitel V2'):
+    """Lo mismo que facturas_escritas, leyendo solo las columnas necesarias de la hoja de producción (Sheets, solo lectura)."""
+    hid = [f['id'] for f in g.buscar(f"mimeType='application/vnd.google-apps.spreadsheet' and trashed=false and name='{nombre}'", 'id,name', n=2)][0]
+    hdr = g.valores_hoja(hid, "'Nueva Base Solicitudes'!1:1")[0]
+    H = {h.strip(): i for i, h in enumerate(hdr) if h.strip()}
+
+    def letra(i):
+        s, n = '', i + 1
+        while n:
+            n, r = divmod(n - 1, 26)
+            s = chr(65 + r) + s
+        return s
+
+    def columna(nombre_col):
+        c = letra(H[nombre_col])
+        return [x[0] if x else '' for x in g.valores_hoja(hid, f"'Nueva Base Solicitudes'!{c}2:{c}")]
+
+    nombres = ['ID RESPUESTA', 'SOPORTES (JSON)'] + [c for e in ESPACIOS for c in e]
+    cols = {k: columna(k) for k in nombres}
+    largo = len(cols['ID RESPUESTA'])
+    filas = []
+    for j in range(largo):
+        filas.append({k: (cols[k][j] if j < len(cols[k]) else '') for k in nombres})
+    out = []
+    for r in filas:
+        if not r['ID RESPUESTA'] or not r['SOPORTES (JSON)']:
+            continue
+        try:
+            archivos = json.loads(r['SOPORTES (JSON)']).get('files', [])
+        except ValueError:
+            continue
+        pdfs = {re.sub(r'\.pdf$', '', f.get('name', '')): f.get('id') for f in archivos if not f.get('isReservation')}
+        for k, (no, fe, va, iv, to) in enumerate(ESPACIOS, 1):
+            n = re.sub(r'\.0$', '', str(r[no] or '').strip()).replace('.', '').replace(',', '')
+            v, i, t = num(r[va]), num(r[iv]), num(r[to])
+            if not re.fullmatch(r'(245|164|199)\d{6}', n) or v is None or t is None or n not in pdfs:
+                continue
+            out.append({'req': r['ID RESPUESTA'], 'espacio': k, 'factura': n, 'fecha': fecha_iso(r[fe]),
+                        'valor': v, 'iva': i or 0, 'total': t, 'fileId': pdfs[n]})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--base', required=True)
+    ap.add_argument('--base')
+    ap.add_argument('--viva', action='store_true', help='leer la hoja de producción en vez de una exportación')
     ap.add_argument('--salida', required=True)
     ap.add_argument('--n', type=int, default=0, help='cuántas facturas al azar (0 = todas)')
     ap.add_argument('--semilla', type=int, default=7)
@@ -75,23 +126,42 @@ def main():
     salida.mkdir(parents=True, exist_ok=True)
 
     lector = cargar('prototipo_lector', AQUI / 'prototipo_lector.py')
-    lista = facturas_escritas(a.base)
+    g = None
+    if a.viva:
+        sys.path.insert(0, a.google)
+        g = cargar('google_lectura', pathlib.Path(a.google) / 'google_lectura.py').Google()
+        lista = facturas_escritas_viva(g)
+    elif a.base:
+        lista = facturas_escritas(a.base)
+    else:
+        sys.exit('Falta --base (exportación .xlsx) o --viva (la hoja de producción).')
     if a.n:
         random.seed(a.semilla)
         lista = random.sample(lista, min(a.n, len(lista)))
     print(f'{len(lista)} facturas de Aviatur escritas con su PDF')
+    # La lista esperada (IDs, números y cifras; sin nombres) queda junto a los PDF, fuera del repo: la usa medir-ts.cjs.
+    (salida / 'lista.json').write_text(json.dumps(lista))
 
     faltan = [x for x in lista if not (salida / (x['fileId'] + '.pdf')).exists()]
     if faltan:
-        sys.path.insert(0, a.google)
-        Google = cargar('google_lectura', pathlib.Path(a.google) / 'google_lectura.py').Google
-        g = Google()
-        for x in faltan:
+        if g is None:
+            sys.path.insert(0, a.google)
+            g = cargar('google_lectura', pathlib.Path(a.google) / 'google_lectura.py').Google()
+        # De a 8 a la vez: cada descarga tarda varios segundos.
+        from concurrent.futures import ThreadPoolExecutor
+
+        def bajar(x):
             try:
                 b = g._get(f"https://www.googleapis.com/drive/v3/files/{x['fileId']}", {'alt': 'media', 'supportsAllDrives': 'true'}, crudo=True)
                 (salida / (x['fileId'] + '.pdf')).write_bytes(b)
+                return None
             except Exception as e:  # noqa: BLE001 - se informa y se sigue
-                print('no se pudo bajar', x['req'], x['espacio'], str(e)[:80])
+                return (x['req'], x['espacio'], str(e)[:80])
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for err in pool.map(bajar, faltan):
+                if err:
+                    print('no se pudo bajar', *err, flush=True)
 
     res = collections.Counter()
     distintas = []

@@ -463,6 +463,18 @@ corta (sin el dominio) muestra <em>“No se pudo abrir el archivo”</em> (#A53,
 <p><code>SOPORTE COSTO (JSON)</code> (#A128): cada confirmación de costos, con cuándo, quién, cuánto y los soportes que adjuntó el área de compras (los archivos <code>SoporteCosto_…</code> de la carpeta de la solicitud). La escribe el sistema: <strong>no editar</strong>. Si se confirmó más de una vez, la última es la que ven el aprobador y el viajero.</p>
 </li>
 <li>
+<p><code>DESGLOSE F1 IVA</code>, <code>DESGLOSE F1 TASAS E IMPUESTOS</code>, <code>DESGLOSE F1 CARGO AVIATUR</code> y <code>DESGLOSE F1 IVA CARGO AVIATUR</code>, y lo mismo de la
+F2 a la F6 (#A143, se crean la primera vez que se usan): de qué está hecha cada factura registrada con «Validar valores». El valor
+(<code>VALOR PAGADO A AEROLINEA Y/O HOTEL</code> / <code>VALOR FACTURA n</code>) es la tarifa de la aerolínea o el valor del hotel; la columna de siempre
+(<code>VALOR PAGADO A AVIATUR Y/O IVA</code> / <code>IVA FACTURA n</code>) es la suma de estas cuatro: el IVA, la tasa aeroportuaria y otros impuestos, el
+cargo de Aviatur y su IVA. Así total = valor + la columna de siempre, como en lo escrito antes. Las facturas escritas a mano antes del
+9-dic-2026 no tienen desglose.</p>
+</li>
+<li>
+<p><code>LECTURA FACTURAS (JSON)</code> (#A143): cada factura registrada con «Validar valores»: en qué espacio quedó, el PDF, quién y cuándo, lo que
+leyó la plataforma y lo que se guardó (y si el área de compras lo corrigió). La escribe el sistema: <strong>no editar</strong>.</p>
+</li>
+<li>
 <p><code>DECLARACION SIN OT</code> (#A139): la solicitud se creó sin orden de trabajo y quien la creó confirmó que el viaje no se le cobra a ningún cliente (<code>SI · correo · fecha</code>). Vacía = trae OT, o se creó antes de que el formulario lo preguntara. La escribe el sistema: <strong>no editar</strong>.</p>
 </li>
 <li>

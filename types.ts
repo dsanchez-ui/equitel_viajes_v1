@@ -940,6 +940,58 @@ export interface InvoiceReviewItem {
   uploadedPdfs?: number;
 }
 
+/** #A143: una de las seis facturas de una solicitud (lo que hay en la hoja). */
+export interface InvoiceSlot {
+  n: number;
+  filled: boolean;
+  number: string;
+  /** AAAA-MM-DD */
+  date: string;
+  value: number;
+  /** total − valor: la columna de siempre (IVA y demás). */
+  other: number;
+  total: number;
+  iva: number;
+  taxes: number;
+  fee: number;
+  feeIva: number;
+}
+
+/** #A143: un PDF subido a «Soportes» (sin los de la reserva) y en qué factura quedó. */
+export interface InvoiceFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  date: string;
+  registeredSlot: number | null;
+}
+
+/** #A143: las facturas de una solicitud para «Validar valores». */
+export interface InvoiceRegister {
+  requestId: string;
+  status: string;
+  canRegister: boolean;
+  reason: string;
+  freeSlots: number;
+  slots: InvoiceSlot[];
+  files: InvoiceFile[];
+}
+
+/** #A143: lo que se manda a registrar (el servidor lo valida de nuevo con la regla gemela). */
+export interface InvoiceToRegister {
+  fileId: string;
+  number: string;
+  date: string;
+  value: string | number;
+  iva: string | number;
+  taxes: string | number;
+  fee: string | number;
+  feeIva: string | number;
+  total: string | number;
+  /** Lo que propuso el lector (solo para la constancia: cuánto se corrigió). */
+  read?: Record<string, string | number | null> | null;
+}
+
 export interface InvoiceReview {
   /** Viaje terminado hace graceDays o más y facturado menor que lo cotizado (sin aviso omitido). */
   alerts: InvoiceReviewItem[];

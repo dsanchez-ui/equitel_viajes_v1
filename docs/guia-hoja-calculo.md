@@ -411,6 +411,14 @@ La única vez que algo espera es si otro admin está creando otro usuario (o cam
 - `PENALIDAD CAMBIO` (#A103): de lo que costó un cambio, cuánto es penalidad y cargos (pesos). La escribe el área de compras al confirmar el costo del cambio.
 - `REEMPLAZADA POR` (#A103): en la solicitud original, el ID del cambio que la reemplazó («Cambiada»). La original comprada no se anula: su tiquete se pagó y su costo sigue contando.
 - `SOPORTE COSTO (JSON)` (#A128): cada confirmación de costos, con cuándo, quién, cuánto y los soportes que adjuntó el área de compras (los archivos `SoporteCosto_…` de la carpeta de la solicitud). La escribe el sistema: **no editar**. Si se confirmó más de una vez, la última es la que ven el aprobador y el viajero.
+- `DESGLOSE F1 IVA`, `DESGLOSE F1 TASAS E IMPUESTOS`, `DESGLOSE F1 CARGO AVIATUR` y `DESGLOSE F1 IVA CARGO AVIATUR`, y lo mismo de la
+  F2 a la F6 (#A143, se crean la primera vez que se usan): de qué está hecha cada factura registrada con «Validar valores». El valor
+  (`VALOR PAGADO A AEROLINEA Y/O HOTEL` / `VALOR FACTURA n`) es la tarifa de la aerolínea o el valor del hotel; la columna de siempre
+  (`VALOR PAGADO A AVIATUR Y/O IVA` / `IVA FACTURA n`) es la suma de estas cuatro: el IVA, la tasa aeroportuaria y otros impuestos, el
+  cargo de Aviatur y su IVA. Así total = valor + la columna de siempre, como en lo escrito antes. Las facturas escritas a mano antes del
+  9-dic-2026 no tienen desglose.
+- `LECTURA FACTURAS (JSON)` (#A143): cada factura registrada con «Validar valores»: en qué espacio quedó, el PDF, quién y cuándo, lo que
+  leyó la plataforma y lo que se guardó (y si el área de compras lo corrigió). La escribe el sistema: **no editar**.
 - `DECLARACION SIN OT` (#A139): la solicitud se creó sin orden de trabajo y quien la creó confirmó que el viaje no se le cobra a ningún cliente (`SI · correo · fecha`). Vacía = trae OT, o se creó antes de que el formulario lo preguntara. La escribe el sistema: **no editar**.
 - `CIUDAD REGRESO` (#A134): la ciudad a la que llega el vuelo de regreso cuando no es el origen (se pide con «Cambiar mi viaje» → *Regreso a otra ciudad*). Vacía = regresa al origen. La escribe el sistema: **no editar**.
 - `UNIDAD DEL VIAJERO` (#A133): la unidad a la que pertenece el primer pasajero. Si es distinta de `UNIDAD DE NEGOCIO` (la que paga, la dueña del centro de costos), el viaje se cargó a otra unidad. La escribe el sistema.

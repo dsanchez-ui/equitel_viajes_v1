@@ -1,5 +1,5 @@
 
-import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, MeasurementInfo, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
+import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, InvoiceRegister, InvoiceToRegister, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, MeasurementInfo, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
 import { API_BASE_URL } from '../constants';
 import type { WorkEntry, WorkSendResult } from '../utils/workTime';
 
@@ -534,6 +534,30 @@ class GasService {
   /** Omite el aviso de facturas incompletas de una solicitud (#A83). Solo administradores. */
   async dismissInvoiceAlert(requestId: string): Promise<{ dismissed: boolean; note: string }> {
     const response = await this.runGas('dismissInvoiceAlert', { requestId });
+    if (!response.success) throw new Error(response.error);
+    return response.data;
+  }
+
+  /** #A143: las facturas de una solicitud para «Validar valores» (solo administradores). Un servidor anterior no la tiene. */
+  async getInvoiceRegister(requestId: string): Promise<InvoiceRegister> {
+    const response = await this.runGas('getInvoiceRegister', { requestId });
+    if (!response.success) throw new Error(response.error);
+    return response.data;
+  }
+
+  /** #A143: el PDF de una factura ya subida (bytes), para leerlo en el navegador. */
+  async getInvoicePdf(requestId: string, fileId: string): Promise<Uint8Array> {
+    const response = await this.runGas('getInvoicePdf', { requestId, fileId });
+    if (!response.success) throw new Error(response.error);
+    const bin = atob(String(response.data?.data || ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /** #A143: registra las facturas validadas en los espacios libres. Devuelve en cuáles quedaron. */
+  async registerInvoices(requestId: string, invoices: InvoiceToRegister[]): Promise<{ registered: { n: number; number: string; total: number }[]; register: InvoiceRegister }> {
+    const response = await this.runGas('registerInvoices', { requestId, invoices });
     if (!response.success) throw new Error(response.error);
     return response.data;
   }

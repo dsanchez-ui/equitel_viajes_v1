@@ -602,7 +602,7 @@ function doPost(e) {
  * Main API Dispatcher
  */
 function dispatch(action, payload) {
-  const isWriteAction = ['ackPolicyNotice', 'createRequest', 'updateRequest', 'uploadSupportFile', 'uploadOptionImage', 'closeRequest', 'requestModification', 'updateAdminPin', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'deleteDriveFile', 'anularSolicitud', 'cancelOwnRequest', 'generateReport', 'createReportTemplate', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'uploadPassport', 'setPurchaseInfo', 'dismissInvoiceAlert', 'requestTripChange', 'setSavingsExclusion', 'uploadCostEvidence'].includes(action);
+  const isWriteAction = ['ackPolicyNotice', 'createRequest', 'updateRequest', 'uploadSupportFile', 'uploadOptionImage', 'closeRequest', 'requestModification', 'updateAdminPin', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'deleteDriveFile', 'anularSolicitud', 'cancelOwnRequest', 'generateReport', 'createReportTemplate', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'uploadPassport', 'setPurchaseInfo', 'dismissInvoiceAlert', 'requestTripChange', 'setSavingsExclusion', 'uploadCostEvidence', 'registerInvoices'].includes(action);
   const lock = LockService.getScriptLock();
 
   let currentUserEmail = '';
@@ -633,7 +633,7 @@ function dispatch(action, payload) {
     }
 
     // SECURITY: Admin-only actions require analyst role
-    const adminOnlyActions = ['updateAdminPin', 'anularSolicitud', 'generateReport', 'createReportTemplate', 'closeRequest', 'deleteDriveFile', 'uploadOptionImage', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'getMetrics', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'revertToSelectionStage', 'getPassengerBirthdates', 'getPurchaseStats', 'setPurchaseInfo', 'getInvoiceReview', 'getPolicyHeldRequests', 'dismissInvoiceAlert', 'getChangeControl', 'setSavingsExclusion', 'uploadCostEvidence'];
+    const adminOnlyActions = ['updateAdminPin', 'anularSolicitud', 'generateReport', 'createReportTemplate', 'closeRequest', 'deleteDriveFile', 'uploadOptionImage', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'getMetrics', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'revertToSelectionStage', 'getPassengerBirthdates', 'getPurchaseStats', 'setPurchaseInfo', 'getInvoiceReview', 'getPolicyHeldRequests', 'dismissInvoiceAlert', 'getChangeControl', 'setSavingsExclusion', 'uploadCostEvidence', 'getInvoiceRegister', 'getInvoicePdf', 'registerInvoices'];
     if (adminOnlyActions.includes(action) && !isUserAnalyst(currentUserEmail)) {
       return { success: false, error: 'Esta acción requiere permisos de administrador.' };
     }
@@ -722,6 +722,10 @@ function dispatch(action, payload) {
       // #A100: solicitudes en espera de la aprobación del CFO (solo lectura, botón aparte del panel).
       case 'getPolicyHeldRequests': result = getPolicyHeldRequests(); break;
       case 'dismissInvoiceAlert': result = dismissInvoiceAlert(payload.requestId, currentUserEmail); break;
+      // #A143: lectura de facturas («Validar valores» en Soportes; solo administradores).
+      case 'getInvoiceRegister': result = getInvoiceRegister(payload.requestId); break;
+      case 'getInvoicePdf': result = getInvoicePdf(payload.requestId, payload.fileId); break;
+      case 'registerInvoices': result = registerInvoices(payload.requestId, payload.invoices, currentUserEmail); break;
       // SECURITY: Server-side analyst check
       case 'checkIsAnalyst': result = isUserAnalyst(currentUserEmail); break;
       case 'getMyRequests': result = getRequestsByEmail(currentUserEmail); break;
@@ -4900,6 +4904,322 @@ function dismissInvoiceAlert(requestId, actorEmail) {
     st.uploadedPdfs + ' PDF de ' + st.invoiceCount + ' factura' + (st.invoiceCount === 1 ? '' : 's') + ')';
   sheet.getRange(rowNumber, col).setValue(safeSheetValue_(note));
   return { dismissed: true, note: note };
+}
+
+// =====================================================================
+// LECTURA DE FACTURAS (#A143; pedido de Yurani, decisiones de David del 4-dic-2026)
+// =====================================================================
+// La app lee el PDF de la factura en el navegador (utils/pdfText.ts + utils/invoiceReader.ts, sin librerías ni IA: la
+// plataforma no sale a internet, #A62) y el área de compras la registra con «Validar valores»: ve lo leído, corrige y
+// toca «Registrar». Nada se registra solo (regla 7). El servidor no confía en lo que manda el navegador: valida cada
+// factura con la regla gemela (_normalizeInvoice_ ↔ utils/invoice.ts), que el PDF sea de esa solicitud, que el número
+// no esté registrado en ninguna solicitud y escribe solo espacios vacíos.
+//
+// Conceptos por separado (David, 4-dic: la contadora revisa desde la hoja y no es administradora): el valor es la tarifa
+// o el valor del hotel; la columna de siempre (VALOR PAGADO A AVIATUR Y/O IVA / IVA FACTURA n) es total − valor, y cuatro
+// columnas por factura dicen de qué está hecha: DESGLOSE F<n> IVA, · TASAS E IMPUESTOS, · CARGO AVIATUR, · IVA CARGO AVIATUR.
+
+var INVOICE_MAX_PESOS = 500000000;
+var INVOICE_MIN_DATE = '2025-01-01';
+var INVOICE_READINGS_HEADER = 'LECTURA FACTURAS (JSON)';
+var INVOICE_REGISTER_STATUSES = ['APROBADO', 'RESERVADO'];
+var INVOICE_PDF_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Pesos enteros, o null si no se entiende. Vacío = 0. ⚠️ Gemelo de parseInvoicePesos (utils/invoice.ts). */
+function _parseInvoicePesos_(raw) {
+  if (raw === null || raw === undefined) return 0;
+  if (typeof raw === 'number') return isFinite(raw) && raw >= 0 ? Math.round(raw) : null;
+  var s = String(raw).replace(/[\s$]/g, '');
+  if (s === '') return 0;
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return parseInt(s.replace(/\./g, ''), 10);
+  if (/^\d{1,3}(\.\d{3})*,\d{1,2}$/.test(s) || /^\d+,\d{1,2}$/.test(s)) return Math.round(Number(s.replace(/\./g, '').replace(',', '.')));
+  return null;
+}
+
+/** ⚠️ Gemelo de normalizeInvoiceNumber (utils/invoice.ts). */
+function _normalizeInvoiceNumber_(raw) {
+  return String(raw === null || raw === undefined ? '' : raw).toUpperCase().replace(/\s+/g, ' ').trim();
+}
+
+/** Para comparar números de factura: solo letras y números. ⚠️ Gemelo de invoiceNumberKey (utils/invoice.ts). */
+function _invoiceNumberKey_(raw) {
+  return _normalizeInvoiceNumber_(raw).replace(/\.0$/, '').replace(/[^0-9A-Z]/g, '');
+}
+
+function _invoiceValidDate_(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+function _invoiceFmt_(n) {
+  return '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** La factura lista para guardar, o el primer error en palabras. ⚠️ Gemelo de normalizeInvoice (utils/invoice.ts). */
+function _normalizeInvoice_(input, todayIso) {
+  input = input || {};
+  var number = _normalizeInvoiceNumber_(input.number);
+  if (!number) return { ok: false, error: 'Escriba el número de la factura.' };
+  if (number.length > 40 || !/[0-9]/.test(number) || !_invoiceNumberKey_(number)) {
+    return { ok: false, error: 'El número de factura "' + number + '" no es válido.' };
+  }
+  var date = String(input.date === null || input.date === undefined ? '' : input.date).trim();
+  if (!date) return { ok: false, error: 'Escriba la fecha de la factura ' + number + '.' };
+  if (!_invoiceValidDate_(date)) return { ok: false, error: 'La fecha de la factura ' + number + ' no es válida.' };
+  if (date < INVOICE_MIN_DATE || date > todayIso) {
+    return { ok: false, error: 'La fecha de la factura ' + number + ' no puede ser ' + (date > todayIso ? 'futura.' : 'anterior a 2025.') };
+  }
+  var fields = [['value', 'el valor'], ['iva', 'el IVA'], ['taxes', 'las tasas e impuestos'], ['fee', 'el cargo de Aviatur'],
+    ['feeIva', 'el IVA del cargo'], ['total', 'el total']];
+  var v = {};
+  for (var i = 0; i < fields.length; i++) {
+    var n = _parseInvoicePesos_(input[fields[i][0]]);
+    if (n === null) return { ok: false, error: 'Escriba ' + fields[i][1] + ' de la factura ' + number + ' en pesos, sin centavos (por ejemplo 1.234.567).' };
+    if (n > INVOICE_MAX_PESOS) return { ok: false, error: 'Revise ' + fields[i][1] + ' de la factura ' + number + ': ' + _invoiceFmt_(n) + ' es demasiado.' };
+    v[fields[i][0]] = n;
+  }
+  if (v.total <= 0) return { ok: false, error: 'Escriba el total de la factura ' + number + '.' };
+  var sum = v.value + v.iva + v.taxes + v.fee + v.feeIva;
+  if (Math.abs(sum - v.total) > 1) {
+    return { ok: false, error: 'Los valores de la factura ' + number + ' suman ' + _invoiceFmt_(sum) + ' y el total es ' + _invoiceFmt_(v.total) + '.' };
+  }
+  return {
+    ok: true,
+    value: { number: number, date: date, value: v.value, iva: v.iva, taxes: v.taxes, fee: v.fee, feeIva: v.feeIva, total: v.total, other: v.total - v.value }
+  };
+}
+
+/** Columnas de la factura n (1 a 6): las de siempre (mismas de _csReportInvoiceColumns_) y las cuatro del desglose. */
+function _invoiceSlotColumns_(n) {
+  var base = n === 1
+    ? { number: '# DE FACTURA', date: 'FECHA DE FACTURA', value: 'VALOR PAGADO A AEROLINEA Y/O HOTEL', other: 'VALOR PAGADO A AVIATUR Y/O IVA', total: 'TOTAL FACTURA' }
+    : { number: 'FACTURA ' + n, date: 'FECHA FACTURA ' + n, value: 'VALOR FACTURA ' + n, other: 'IVA FACTURA ' + n, total: 'TOTAL FACTURA ' + n };
+  base.n = n;
+  base.iva = 'DESGLOSE F' + n + ' IVA';
+  base.taxes = 'DESGLOSE F' + n + ' TASAS E IMPUESTOS';
+  base.fee = 'DESGLOSE F' + n + ' CARGO AVIATUR';
+  base.feeIva = 'DESGLOSE F' + n + ' IVA CARGO AVIATUR';
+  return base;
+}
+
+function _invoiceTodayIso_() {
+  return Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd');
+}
+
+function _invoiceCellIso_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return Utilities.formatDate(v, 'America/Bogota', 'yyyy-MM-dd');
+  var s = String(v == null ? '' : v).trim();
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return s.slice(0, 10);
+}
+
+/** Hoja, fila, encabezados y la fila leída de una solicitud. */
+function _invoiceRowContext_(requestId) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_REQUESTS);
+  var rowNumber = _getRowByRequestId_(requestId);
+  if (!sheet || rowNumber === -1) throw new Error('Solicitud no encontrada.');
+  var lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var headerMap = {};
+  headers.forEach(function(h, k) { var nm = String(h == null ? '' : h).trim(); if (nm && headerMap[nm] === undefined) headerMap[nm] = k; });
+  var row = sheet.getRange(rowNumber, 1, 1, lastCol).getValues()[0];
+  return { sheet: sheet, rowNumber: rowNumber, headerMap: headerMap, row: row };
+}
+
+/** Las seis facturas de la fila: qué tiene cada una y si está libre. */
+function _invoiceSlotsOf_(row, headerMap) {
+  var out = [];
+  for (var n = 1; n <= 6; n++) {
+    var c = _invoiceSlotColumns_(n);
+    var get = function(h) { return _csReadCell_(row, headerMap, h); };
+    var number = _normalizeInvoiceNumber_(get(c.number)).replace(/\.0$/, '');
+    var value = _csToNumber_(get(c.value));
+    var other = _csToNumber_(get(c.other));
+    var total = _csToNumber_(get(c.total));
+    // Ocupada si CUALQUIERA de sus celdas tiene algo (también solo la fecha o el IVA): nunca se escribe encima.
+    var filled = [c.number, c.date, c.value, c.other, c.total, c.iva, c.taxes, c.fee, c.feeIva].some(function(h) {
+      var x = get(h);
+      return x !== null && x !== undefined && String(x).trim() !== '';
+    });
+    out.push({
+      n: n, filled: filled, number: number, date: filled ? _invoiceCellIso_(get(c.date)) : '',
+      value: value, other: other, total: total,
+      iva: _csToNumber_(get(c.iva)), taxes: _csToNumber_(get(c.taxes)), fee: _csToNumber_(get(c.fee)), feeIva: _csToNumber_(get(c.feeIva))
+    });
+  }
+  return out;
+}
+
+function _invoiceReadingsOf_(row, headerMap) {
+  var raw = _csReadCell_(row, headerMap, INVOICE_READINGS_HEADER);
+  if (!raw) return [];
+  try { var a = JSON.parse(raw); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
+function _invoiceSupportFilesOf_(row, headerMap) {
+  var raw = _csReadCell_(row, headerMap, 'SOPORTES (JSON)');
+  if (!raw) return [];
+  try {
+    var d = JSON.parse(raw);
+    return (d && Array.isArray(d.files) ? d.files : []).filter(function(f) { return f && f.id && f.isReservation !== true; });
+  } catch (e) {
+    return [];
+  }
+}
+
+/**
+ * Las facturas de una solicitud para «Validar valores» (solo administradores): las seis con lo que tienen, los PDF
+ * subidos (sin los de la reserva) y en qué factura quedó cada uno, y si se puede registrar.
+ */
+function getInvoiceRegister(requestId) {
+  var ctx = _invoiceRowContext_(requestId);
+  var status = String(_csReadCell_(ctx.row, ctx.headerMap, 'STATUS') || '').trim();
+  var slots = _invoiceSlotsOf_(ctx.row, ctx.headerMap);
+  var readings = _invoiceReadingsOf_(ctx.row, ctx.headerMap);
+  var byFile = {};
+  readings.forEach(function(r) { if (r && r.fileId) byFile[r.fileId] = r.n; });
+  var byNumber = {};
+  slots.forEach(function(s) { if (s.number) byNumber[_invoiceNumberKey_(s.number)] = s.n; });
+  var files = _invoiceSupportFilesOf_(ctx.row, ctx.headerMap).map(function(f) {
+    var nameKey = _invoiceNumberKey_(String(f.name || '').replace(/\.pdf$/i, ''));
+    var slot = byFile[f.id] || (nameKey && byNumber[nameKey]) || null;
+    return { id: f.id, name: String(f.name || ''), mimeType: String(f.mimeType || ''), date: f.date || '', registeredSlot: slot };
+  });
+  var canRegister = INVOICE_REGISTER_STATUSES.indexOf(status) > -1;
+  return {
+    requestId: requestId,
+    status: status,
+    canRegister: canRegister,
+    reason: canRegister ? '' : 'Las facturas se registran con la solicitud en APROBADO o RESERVADO (estado actual: ' + status + ').',
+    freeSlots: slots.filter(function(s) { return !s.filled; }).length,
+    slots: slots,
+    files: files
+  };
+}
+
+/** El PDF de una factura ya subida, para leerlo en el navegador (solo administradores; solo un PDF de esa solicitud). */
+function getInvoicePdf(requestId, fileId) {
+  var ctx = _invoiceRowContext_(requestId);
+  var f = _invoiceSupportFilesOf_(ctx.row, ctx.headerMap).filter(function(x) { return x.id === String(fileId || ''); })[0];
+  if (!f) throw new Error('Ese archivo no es un soporte de la solicitud ' + requestId + '.');
+  var blob = _driveRetry_(function() { return DriveApp.getFileById(f.id).getBlob(); }, 'getBlob-invoice');
+  var type = String(blob.getContentType() || '');
+  if (type !== 'application/pdf') throw new Error('«' + f.name + '» no es un PDF.');
+  var bytes = blob.getBytes();
+  if (bytes.length > INVOICE_PDF_MAX_BYTES) throw new Error('«' + f.name + '» pesa demasiado para leerlo.');
+  return { fileId: f.id, name: String(f.name || ''), data: Utilities.base64Encode(bytes) };
+}
+
+/** Lo que propuso el lector, tal como lo mandó la app (solo para la constancia: cuánto corrigió el área de compras). */
+function _invoiceReadSnapshot_(r) {
+  if (!r || typeof r !== 'object') return null;
+  var out = {};
+  ['number', 'date'].forEach(function(k) { if (r[k] != null) out[k] = String(r[k]).slice(0, 40); });
+  ['value', 'iva', 'taxes', 'fee', 'feeIva', 'total'].forEach(function(k) { var n = _parseInvoicePesos_(r[k]); if (n !== null) out[k] = n; });
+  return out;
+}
+
+/**
+ * Registra las facturas que el área de compras validó (solo administradores; corre bajo el candado de dispatch).
+ * invoices: [{ fileId, number, date, value, iva, taxes, fee, feeIva, total, read }]. Cada una va al siguiente espacio
+ * libre (1 a 6). Nada se sobrescribe: corregir una factura ya escrita se hace en la hoja, como siempre.
+ */
+function registerInvoices(requestId, invoices, actorEmail) {
+  if (!Array.isArray(invoices) || invoices.length === 0) throw new Error('No hay facturas para registrar.');
+  if (invoices.length > 6) throw new Error('Se pueden registrar hasta 6 facturas por solicitud.');
+  var ctx = _invoiceRowContext_(requestId);
+  var status = String(_csReadCell_(ctx.row, ctx.headerMap, 'STATUS') || '').trim();
+  if (INVOICE_REGISTER_STATUSES.indexOf(status) < 0) {
+    throw new Error('Las facturas se registran con la solicitud en APROBADO o RESERVADO (estado actual: ' + status + ').');
+  }
+  var today = _invoiceTodayIso_();
+  var files = {};
+  _invoiceSupportFilesOf_(ctx.row, ctx.headerMap).forEach(function(f) { files[f.id] = f; });
+  var slots = _invoiceSlotsOf_(ctx.row, ctx.headerMap);
+
+  // Números ya registrados: en esta solicitud y en todas las demás.
+  var here = {};
+  slots.forEach(function(s) { if (s.number) here[_invoiceNumberKey_(s.number)] = s.n; });
+  var elsewhere = {};
+  var lastRow = ctx.sheet.getLastRow();
+  var idCol = ctx.headerMap['ID RESPUESTA'];
+  if (lastRow > 1 && idCol !== undefined) {
+    var ids = ctx.sheet.getRange(2, idCol + 1, lastRow - 1, 1).getValues();
+    for (var n = 1; n <= 6; n++) {
+      var col = ctx.headerMap[_invoiceSlotColumns_(n).number];
+      if (col === undefined) continue;
+      var vals = ctx.sheet.getRange(2, col + 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < vals.length; i++) {
+        if (i + 2 === ctx.rowNumber) continue;
+        var k = _invoiceNumberKey_(vals[i][0]);
+        if (k && !elsewhere[k]) elsewhere[k] = String(ids[i][0] || '').trim();
+      }
+    }
+  }
+
+  var clean = [];
+  var seen = {};
+  invoices.forEach(function(inv, idx) {
+    var r = _normalizeInvoice_(inv, today);
+    if (!r.ok) throw new Error(r.error);
+    var key = _invoiceNumberKey_(r.value.number);
+    if (seen[key]) throw new Error('La factura ' + r.value.number + ' viene dos veces.');
+    seen[key] = true;
+    if (here[key]) throw new Error('La factura ' + r.value.number + ' ya está registrada en esta solicitud (factura ' + here[key] + ').');
+    if (elsewhere[key]) throw new Error('La factura ' + r.value.number + ' ya está registrada en ' + elsewhere[key] + '.');
+    var fileId = String((inv && inv.fileId) || '');
+    if (fileId && !files[fileId]) throw new Error('El PDF de la factura ' + r.value.number + ' no es un soporte de esta solicitud.');
+    clean.push({ value: r.value, fileId: fileId, read: _invoiceReadSnapshot_(inv && inv.read) });
+  });
+
+  var free = slots.filter(function(s) { return !s.filled; });
+  if (free.length < clean.length) {
+    throw new Error('Quedan ' + free.length + ' espacios de factura libres en la solicitud y se quieren registrar ' + clean.length + '.');
+  }
+
+  var readings = _invoiceReadingsOf_(ctx.row, ctx.headerMap);
+  var at = new Date().toISOString();
+  var by = String(actorEmail || '').toLowerCase().trim();
+  var done = [];
+  clean.forEach(function(c, idx) {
+    var slot = free[idx];
+    var cols = _invoiceSlotColumns_(slot.n);
+    var v = c.value;
+    var write = function(header, value, note) {
+      var col1 = _ensureRequestColumn_(header, note);
+      ctx.sheet.getRange(ctx.rowNumber, col1).setValue(value);
+    };
+    var noteDesglose = 'Desglose de la factura ' + slot.n + ' que registró el área de compras con «Validar valores» (#A143). ' +
+      'La columna de siempre (IVA y demás) es la suma de estas cuatro.';
+    write(cols.number, /^\d+$/.test(v.number) ? Number(v.number) : safeSheetValue_(v.number));
+    // Como la fecha de compra: «dd/MM/yyyy», que la hoja (configuración regional de Colombia) guarda como fecha.
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.date);
+    write(cols.date, dm[3] + '/' + dm[2] + '/' + dm[1]);
+    write(cols.value, v.value);
+    write(cols.other, v.other);
+    write(cols.total, v.total);
+    write(cols.iva, v.iva, noteDesglose);
+    write(cols.taxes, v.taxes, noteDesglose);
+    write(cols.fee, v.fee, noteDesglose);
+    write(cols.feeIva, v.feeIva, noteDesglose);
+    var file = c.fileId ? files[c.fileId] : null;
+    var edited = !!c.read && ['number', 'date', 'value', 'iva', 'taxes', 'fee', 'feeIva', 'total'].some(function(k) {
+      return c.read[k] !== undefined && String(k === 'number' ? _invoiceNumberKey_(c.read[k]) : c.read[k]) !== String(k === 'number' ? _invoiceNumberKey_(v[k]) : v[k]);
+    });
+    readings.push({ n: slot.n, number: v.number, fileId: c.fileId || '', fileName: file ? String(file.name || '') : '', by: by, at: at,
+      read: c.read, saved: { date: v.date, value: v.value, iva: v.iva, taxes: v.taxes, fee: v.fee, feeIva: v.feeIva, total: v.total }, edited: edited });
+    done.push({ n: slot.n, number: v.number, total: v.total });
+  });
+  var rcol = _ensureRequestColumn_(INVOICE_READINGS_HEADER,
+    'Cada factura registrada con «Validar valores» (#A143): espacio, número, PDF, quién y cuándo, lo que leyó el lector y lo que se guardó. Lo escribe el sistema — NO editar.');
+  ctx.sheet.getRange(ctx.rowNumber, rcol).setValue(JSON.stringify(readings));
+  SpreadsheetApp.flush();
+  _recordEvent_(requestId, 'invoicesRegisteredBy', { email: by });
+  return { registered: done, register: getInvoiceRegister(requestId) };
 }
 
 /**
@@ -24547,6 +24867,8 @@ var MED_TASKS = [
   { id: 'cargar_opciones', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Cargar las opciones de vuelo u hotel' },
   { id: 'confirmar_costos', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Confirmar los costos' },
   { id: 'registrar_reserva', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Registrar la reserva' },
+  // #A143: leer y registrar las facturas con «Validar valores». Antes se escribían a mano en la hoja (sin minutos medidos).
+  { id: 'registrar_facturas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Validar y registrar las facturas' },
   { id: 'revisar_cambio', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Revisar un cambio de viaje' },
   { id: 'preaprobacion', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Ver lo que espera la preaprobación' },
   { id: 'metricas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Métricas' },

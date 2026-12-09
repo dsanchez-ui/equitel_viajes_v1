@@ -156,7 +156,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 </ul>
 <p><strong>Estado especial de la política de anticipación (#A100, octubre de 2026):</strong></p>
 <ul>
-<li><code>PENDIENTE_APROBACION_POLITICA</code> — la pidió un solicitante con menos anticipación de la que pide la política (8 días nacional, 30 internacional; también solo hospedaje). <strong>Solo las que no traen OT</strong>: las que tienen orden de trabajo (el viaje se le cobra a un cliente) siguen el proceso normal desde el principio, marcadas fuera de política (#A136). Ver <a href="#515-solicitudes-fuera-de-plazo-y-tarifas-superiores-aprobaci%C3%B3n-del-cfo">§3.15</a>.</li>
+<li><code>PENDIENTE_APROBACION_POLITICA</code> — la pidió un solicitante con menos anticipación de la que pide la política (8 días nacional, 30 internacional; también solo hospedaje). <strong>Solo las que no traen OT</strong>: las que tienen orden de trabajo (el viaje se le cobra a un cliente) siguen el proceso normal desde el principio, marcadas fuera de política (#A136). Ver <a href="#516-solicitudes-fuera-de-plazo-y-tarifas-superiores-aprobaci%C3%B3n-del-cfo">§3.16</a>.</li>
 </ul>
 <p><strong>Aprobadores requeridos según el tipo de solicitud:</strong></p>
 <table>
@@ -219,7 +219,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 </ol>
 <p><strong>Costos mal digitados antes del 2026-09-14:</strong> con el campo anterior, <code>889.518</code> se guardaba como 889 pesos con decimales. <strong>Equitel Viajes → 11. Corregir costos mal digitados</strong> los corrige: muestra una vista previa, pide confirmación, deja una nota en OBSERVACIONES y el detalle en la pestaña “Reporte corrección costos”. Los que no se pueden deducir (por ejemplo, costos de $1) solo los lista para revisarlos a mano.</p>
 <ul>
-<li><strong>Tarifa superior a la del manual</strong> (#A100): si eliges una tarifa de mayor TIPO que la recomendada (con nombre distinto, p. ej. <em>Light</em> en un viaje de 1 noche), el bloque avisa que la aprobación también le pedirá el voto a quien aprueba las excepciones (hoy Alejandro Gómez). <strong>Si el aviso no sale, esa solicitud no necesita ese voto</strong> (pasa cuando tiene OT): registre la tarifa y siga. Ver <a href="#515-solicitudes-fuera-de-plazo-y-tarifas-superiores-aprobaci%C3%B3n-del-cfo">§3.15</a>.</li>
+<li><strong>Tarifa superior a la del manual</strong> (#A100): si eliges una tarifa de mayor TIPO que la recomendada (con nombre distinto, p. ej. <em>Light</em> en un viaje de 1 noche), el bloque avisa que la aprobación también le pedirá el voto a quien aprueba las excepciones (hoy Alejandro Gómez). <strong>Si el aviso no sale, esa solicitud no necesita ese voto</strong> (pasa cuando tiene OT): registre la tarifa y siga. Ver <a href="#516-solicitudes-fuera-de-plazo-y-tarifas-superiores-aprobaci%C3%B3n-del-cfo">§3.16</a>.</li>
 </ul>
 <h3>3.3 Registrar reserva (APROBADO → RESERVADO)</h3>
 <ol>
@@ -264,7 +264,35 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 </ul>
 </li>
 </ol>
-<h3>3.5 Cerrar la solicitud (RESERVADO → PROCESADO)</h3>
+<h3>3.5 Registrar las facturas con «Validar valores» (#A143)</h3>
+<p>Ya no hay que escribir a mano cada factura en la hoja. La plataforma <strong>lee el PDF</strong> y tú <strong>revisas y registras</strong>:</p>
+<ol>
+<li>En la fila de la solicitud (<code>APROBADO</code> o <code>RESERVADO</code>), <strong>Cargar Facturas</strong> → agrega los PDF → <strong>Guardar Cambios</strong>.</li>
+<li>Al terminar de subir, la plataforma pregunta: <em>«¿Validar ahora los valores de las facturas?»</em>. También puedes hacerlo
+después con el botón <strong>🧾 Validar valores</strong>, que aparece mientras haya PDF sin registrar.</li>
+<li>Se abre una ficha por cada PDF con lo que leyó: <strong>número</strong>, <strong>fecha</strong>, <strong>valor</strong> (la tarifa de la aerolínea o el valor del
+hotel), <strong>IVA</strong>, <strong>tasas e impuestos</strong>, <strong>cargo de Aviatur</strong>, <strong>IVA del cargo</strong> y <strong>total</strong>. Todo se puede corregir.</li>
+<li>Marca <strong>Registrar</strong> en las que son facturas (desmarca boletas, pasabordos u otros soportes) y toca <strong>Registrar N facturas</strong>.
+Cada una queda en el siguiente espacio libre (factura 1, 2, 3…): la ficha te dice en cuál.</li>
+</ol>
+<p>Cómo leer las fichas:</p>
+<ul>
+<li><strong>✓ Leída:</strong> factura de Aviatur cuyos conceptos suman el total. Igual revísala antes de registrar.</li>
+<li><strong>Escribir o revisar:</strong> no se pudo leer del todo (otro proveedor, PDF escaneado, o los conceptos no suman el total). La plataforma
+<strong>nunca adivina</strong>: escribe las cifras ahí mismo. Para un hotel u otro proveedor basta valor, IVA y total.</li>
+<li><strong>Hoteles con consumos</strong> (alimentación): el valor es todo lo que cobra el hotel, y el «Impuesto al Consumo» va en tasas e impuestos.</li>
+<li><strong>«IVA y demás (columna de siempre)»</strong> es el total menos el valor: lo que va en <code>VALOR PAGADO A AVIATUR Y/O IVA</code> o <code>IVA FACTURA n</code>.</li>
+</ul>
+<p>Lo que cuida la plataforma:</p>
+<ul>
+<li>Que los valores sumen el total y estén en pesos (sin centavos: «1.234.567»), y que la fecha no sea futura.</li>
+<li>Que la factura <strong>no esté registrada</strong> en esta ni en otra solicitud (dice en cuál está).</li>
+<li><strong>Nunca sobrescribe</strong> una factura ya escrita: solo usa espacios vacíos. Para corregir una factura ya registrada, se corrige en la hoja,
+como siempre.</li>
+</ul>
+<p>En la hoja quedan, por cada factura, las columnas de siempre y cuatro nuevas con el desglose (<code>DESGLOSE F1 IVA</code>, <code>DESGLOSE F1 TASAS E IMPUESTOS</code>, <code>DESGLOSE F1 CARGO AVIATUR</code>, <code>DESGLOSE F1 IVA CARGO AVIATUR</code>, y así hasta la F6), para que contabilidad lo revise desde la
+hoja. En la lista de soportes, cada PDF registrado muestra en qué factura quedó.</p>
+<h3>3.6 Cerrar la solicitud (RESERVADO → PROCESADO)</h3>
 <p>Cuando los soportes post-viaje están listos:</p>
 <ol>
 <li>Fila con status <code>RESERVADO</code></li>
@@ -286,7 +314,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li><strong>Omitir aviso:</strong> deja de mostrarla y anota quién y cuándo en la columna <code>AVISO FACTURAS OMITIDO</code>. Si después se completan las facturas y sus PDF, pasa a “Listas para cerrar”. Para volver a ver el aviso, borra esa celda.</li>
 </ul>
 <p>Las listas se consultan al abrir el panel y con <strong>↻ Actualizar</strong>. No envían correos ni cambian nada en la hoja.</p>
-<h3>3.6 Gestionar solicitudes de cambio («Cambiar mi viaje», #A103)</h3>
+<h3>3.7 Gestionar solicitudes de cambio («Cambiar mi viaje», #A103)</h3>
 <p>Desde el 19-oct los viajeros piden los cambios con el botón <strong>😕 ¿Necesita cambiar su viaje?</strong>: fecha, hora, destino, <strong>regreso a otra ciudad</strong> (#A134, desde el 24-nov: el regreso llega a una ciudad distinta del origen, p. ej. Medellín → Bogotá y regreso a Pereira; queda en <code>CIUDAD REGRESO</code> y en el detalle dice «Regresa a …») o equipaje, con un motivo obligatorio, hasta las <strong>5:00 p. m. del día hábil anterior al vuelo</strong> (sábado 12:00 m.; domingos y festivos no cuentan). Con el viaje en curso solo cambian el regreso. Si el tiquete <strong>no se ha comprado</strong>, nadie ha volado: el viajero cambia todo el viaje con una fecha de ida nueva que dé tiempo, aunque la de la solicitud ya haya llegado (#A120, caso SOL-000714). En el panel esas solicitudes dicen <strong>IDA VENCIDA · SE PUEDE CAMBIAR</strong> en vez de «ABANDONADA», y <strong>CAMBIO EN CURSO</strong> si ya tienen uno (#A126); usted lo registra a nombre del viajero con «Solicitar Cambio» en el detalle. Puede poner una ida que ya pasó (el viajero ya voló, p. ej. porque no había tiquete el día pedido) mientras el regreso sea de hoy en adelante (#A127); si el viaje ya terminó del todo, es una solicitud nueva. Después del plazo, y solo si es urgente, el portal les dice a quién llamar y en qué orden (tabla de MISC, <strong>menú 16</strong>; ver abajo). <strong>Después del plazo, el viajero sí puede pedir alargar el viaje</strong> (#A129, casos SOL-000777 y SOL-000782): con el tiquete comprado y el regreso de hoy en adelante, un regreso más tarde (fecha u hora) y, si hace falta, otro hospedaje. Te llega con el aviso <strong>«Pedido después del plazo… Es urgente»</strong> y en «Revisar Cambio» dice <strong>«Se pidió después del plazo»</strong>: gestiónalo ese mismo día. <strong>Si el viaje no tiene OT</strong>, en la aprobación vota también quien aprueba las excepciones (hoy Alejandro Gómez), además del aprobador de área, y no se puede comprar hasta que los dos aprueben (o Yurani o David salten la etapa). Con OT vota solo el aprobador de área (#A137).</p>
 <p>Se crea una solicitud “hija” en <code>PENDIENTE_ANALISIS_CAMBIO</code>, ligada a la original, con lo de antes y lo de ahora. Te llega el correo <strong>CAMBIO DE VIAJE</strong>.</p>
 <ol>
@@ -317,13 +345,13 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 </ul>
 <p><strong>A quién llama el viajero después del plazo (menú 16).</strong> La lista está en MISC: correo, nombre y cargo de cada persona, en el orden en que se llama (la primera y, si no responde, la siguiente; máximo 3). El celular se toma de la columna <em>Celular</em> de USUARIOS, así que se corrige en un solo lugar (sidebar o panel móvil). <strong>Equitel Viajes → 16. Contactos para cambios de viaje</strong> crea la tabla la primera vez (con Laura y Diego), muestra el mensaje que ve el viajero y avisa si a alguien le falta el celular. Si alguien cambia de rol, se cambia su fila. La app lo muestra en unos 10 minutos, o de inmediato al volver a correr el menú.</p>
 <p><strong>Control:</strong> <em>Métricas → 🔄 Cambios</em> muestra cada cambio con lo que costó el viaje, el costo del cambio, la penalidad, las maletas pedidas después y el total por unidad (y CSV). El dashboard de costos tiene la pestaña <strong>🔄 Cambios de viaje</strong> por unidad (cada líder ve las suyas) y el informe mensual trae la sección «Cambios de viaje».</p>
-<h3>3.7 Anular una solicitud</h3>
+<h3>3.8 Anular una solicitud</h3>
 <ol>
 <li>Fila con cualquier status activo</li>
 <li>Detalle → <strong>“Anular”</strong></li>
 <li>Requiere motivo → queda en el campo <code>OBSERVACIONES</code> + correo al usuario</li>
 </ol>
-<h3>3.8 Saltar la etapa de SELECCIÓN (cualquier analista)</h3>
+<h3>3.9 Saltar la etapa de SELECCIÓN (cualquier analista)</h3>
 <p>Cuando los tiquetes ya se compraron por fuera del sistema y no tiene sentido pedirle al usuario que “seleccione una opción”:</p>
 <ol>
 <li>Carga las opciones desde el modal <strong>“Subir imágenes de opciones”</strong> — desmarca el checkbox <strong>“Enviar correo al usuario”</strong> si no quieres notificarlo. Las opciones quedan guardadas solo para trazabilidad.</li>
@@ -331,7 +359,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li>Alternativamente, si ya está en <code>PENDIENTE_SELECCION</code>: abre el detalle → botón indigo <strong>“SALTAR SELECCIÓN”</strong> → escribe justificación (≥10 caracteres) → confirma.</li>
 </ol>
 <p>Queda registrado en OBSERVACIONES con tu correo, timestamp y justificación. No se envía correo al solicitante.</p>
-<h3>3.9 Saltar la etapa de APROBACIÓN (solo Yurani Prieto y David Sánchez)</h3>
+<h3>3.10 Saltar la etapa de APROBACIÓN (solo Yurani Prieto y David Sánchez)</h3>
 <p><strong>Quién puede:</strong> solo Yurani Prieto y David Sánchez (decisión de Yurani, 2026-09-14). Es una lista fija en el código (<code>SKIP_APPROVAL_ALLOWED</code> en <code>Code.gs</code>), <strong>no un rol</strong>: ningún otro superadmin ni analista puede, aunque tenga acceso de administrador, y para cambiarla hay que modificar el código. Para comprobar quién puede: <strong>Equitel Viajes → 10. Ver administradores y permisos especiales</strong>. A los demás no les aparecen ni el botón ni la casilla, y el sistema rechaza el intento si llegara por otra vía.</p>
 <p>Cuando un ejecutivo ya autorizó verbalmente, por WhatsApp o correo fuera del sistema, y quieres registrar la solicitud como APROBADA sin esperar más votos:</p>
 <ol>
@@ -341,23 +369,23 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li>La solicitud pasa directamente a <code>APROBADO</code>. Las columnas <code>APROBADO POR ÁREA?</code>, <code>APROBADO CDS</code>, <code>APROBADO CEO</code> y <code>APROBADO PRESUPUESTO</code> se marcan con <code>Sí (ETAPA SALTADA por tu.correo)</code> y la justificación queda en OBSERVACIONES. Al solicitante no le llega correo (recibe el de “Tiquetes Comprados” cuando se registra la reserva). <strong>A los aprobadores a los que ya se les había pedido el voto les llega un aviso</strong> (#A118): que la solicitud quedó aprobada, que tú saltaste la etapa, cuándo y <strong>con tu justificación</strong>, y que no tienen nada pendiente. Escríbela pensando en que ellos la leen. Si alguno abre el enlace de un correo anterior, la página le dice lo mismo y no cambia nada.</li>
 </ol>
 <p><strong>Alternativa equivalente durante confirmación de costos:</strong> en el modal <strong>“Confirmar costos”</strong> aparece un checkbox “Saltar etapa de aprobación” con el mismo efecto, útil cuando sabes desde antes que no quieres pasar por aprobadores. Ahí no se le pidió el voto a nadie, así que nadie recibe el aviso.</p>
-<h3>3.10 Omitir correo al registrar reserva</h3>
+<h3>3.11 Omitir correo al registrar reserva</h3>
 <p>En el modal <strong>“Registrar reserva”</strong> hay un checkbox <strong>“Enviar correo al usuario”</strong> marcado por default. Si el PNR ya se entregó al usuario por otro medio, desmárcalo. Aparece una confirmación doble para evitar errores. Queda nota en OBSERVACIONES.</p>
-<h3>3.11 Alternar vista admin ↔ usuario</h3>
+<h3>3.12 Alternar vista admin ↔ usuario</h3>
 <p>Si eres analista o superadmin Y tienes solicitudes propias pendientes (p.ej. tú creaste una), puedes alternar entre el panel de analista y el panel de solicitante usando el botón <strong>VER USUARIO / VER ADMIN</strong> en el header. El sistema revalida tus permisos en cada switch.</p>
-<h3>3.12 Íconos de prioridad y proxy en el panel</h3>
+<h3>3.13 Íconos de prioridad y proxy en el panel</h3>
 <p>El dashboard del analista marca con íconos las solicitudes que merecen atención especial:</p>
 <ul>
 <li><strong>⭐</strong> — solicitud <strong>prioritaria</strong>: al menos un pasajero es un ejecutivo del grupo (CEO, CDS o equivalentes). Significa que parte del viaje puede haber sido gestionado por fuera del sistema; revisa antes de pedir selección.</li>
 <li><strong>👥</strong> — solicitud <strong>proxy</strong>: el solicitante registró la solicitud a nombre de otra persona (el primer pasajero no coincide con su cédula). Útil para saber que el solicitante no es quien viaja.</li>
 </ul>
 <p>Ambos íconos se calculan al leer la solicitud, comparando la cédula del primer pasajero contra el directorio de USUARIOS.</p>
-<h3>3.13 Fecha de creación visible en tabla y detalle</h3>
+<h3>3.14 Fecha de creación visible en tabla y detalle</h3>
 <p>Las tablas de admin y usuario muestran ahora la <strong>fecha de creación</strong> de cada solicitud junto al ID, en formato local (<code>DD/MM/AAAA HH:mm</code>). El detalle también la muestra. El parser es tolerante con el formato almacenado (ISO o <code>DD/MM/YYYY</code>) para no romperse con solicitudes antiguas.</p>
-<h3>3.14 Conectividad y banner de fallas</h3>
+<h3>3.15 Conectividad y banner de fallas</h3>
 <p>Al arrancar, el frontend envía un <strong>ping de warmup</strong> al backend. Si la red local o Apps Script están caídos, aparece un banner rojo arriba informando que hay problemas de conectividad. El banner desaparece solo cuando la conexión vuelve. Esto evita que los usuarios confundan un error de red con un problema de permisos o credenciales.</p>
 <p>Relacionado: si el login del admin falla por un error de red (no por PIN incorrecto), el mensaje ahora lo dice explícitamente y <strong>no</strong> consume un intento del rate-limit.</p>
-<h3>3.15 Solicitudes fuera de plazo y tarifas superiores: aprobación del CFO (#A100)</h3>
+<h3>3.16 Solicitudes fuera de plazo y tarifas superiores: aprobación del CFO (#A100)</h3>
 <p>Desde octubre de 2026 (pedido de Yurani y reglas de Alejandro Gómez), <strong>toda desviación de la política la aprueba el CFO antes de la compra</strong>. Quién aprueba es el mismo responsable del <strong>presupuesto excedido</strong>: <code>budgetApproverEmail</code> y <code>budgetApproverName</code> en la <strong>configuración del dashboard de costos</strong> (⚙️, solo superadmin). Si se cambia allí, cambia para las dos reglas, y los enlaces que ya tenía el anterior dejan de servir.</p>
 <p><strong>1. Anticipación.</strong> Una solicitud nueva <strong>sin OT</strong> que no cumple 8 días (nacional) o 30 (internacional) queda en <code>PENDIENTE_APROBACION_POLITICA</code>. Las que traen OT (#A136) te llegan como cualquier solicitud nueva, <strong>marcadas fuera de política</strong> (⚠️ en el detalle y en <em>Confirmar costos</em>) y contando igual en el informe mensual: gestiónalas con normalidad. Cuando sí queda en espera:</p>
 <ul>
@@ -383,7 +411,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li>las compras registradas después de hacerse y lo que pasó por el CFO (aprobadas, rechazadas, vencidas y tarifas superiores).</li>
 </ul>
 <p>Lleva un PDF con lo mismo y un CSV con el detalle de cada solicitud del mes (sin cédulas). Cada viaje cuenta en el mes en que se pidió. Lo envía la misma pasada del resumen cada 2 horas, así que no necesita otro activador. El <strong>menú 15</strong> te lo manda solo a ti para revisarlo.</p>
-<h3>3.16 Centros de costos de otra unidad (#A133)</h3>
+<h3>3.17 Centros de costos de otra unidad (#A133)</h3>
 <p>Desde noviembre de 2026 (pedido de Yurani) la plataforma sabe <strong>a qué unidad pertenece el primer pasajero</strong> (el que también decide el aprobador), y la unidad y el centro de costos del formulario son <strong>a los que se carga el viaje</strong>, como siempre. Si no coinciden, el viaje se carga a otra unidad:</p>
 <ul>
 <li><strong>El costo va a la unidad dueña del centro de costos</strong>: <code>UNIDAD DE NEGOCIO</code> de la solicitud es esa unidad, y así cuenta en su presupuesto, en el dashboard de costos, en su reporte en Excel y en la aprobación de presupuesto excedido.</li>
@@ -397,7 +425,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li><strong>Quién responde por cada unidad:</strong> la tabla <code>RESPONSABLE UNIDAD</code> de MISC (<strong>menú 18</strong>). <strong>Una unidad sin responsable no aparece</strong> entre los centros de costos de otras unidades, y si alguien intenta cargarle un viaje, la solicitud no se crea y le dice por qué. Un cambio de un viaje que ya estaba cargado allá sí pasa (marcado, sin el voto extra).</li>
 </ul>
 <p>Si un viajero dice que su unidad está mal, se corrige en la columna <code>Unidad de negocio</code> de USUARIOS; las solicitudes nuevas ya salen con la correcta.</p>
-<h3>3.17 Medición del uso (#A138)</h3>
+<h3>3.18 Medición del uso (#A138)</h3>
 <p>Desde el 30-nov-2026 (pedido de David) la plataforma mide <strong>cuánto tiempo toma cada tarea</strong>, para que los informes de ahorro salgan de datos medidos y no de lo que cada uno recuerda:</p>
 <ul>
 <li>La primera vez que alguien entra (también usted) sale el aviso <strong>«Medimos cuánto tiempo ahorra la plataforma»</strong>. Hasta que toca <strong>Entendido</strong>, no se mide nada de esa persona. La constancia queda en la hoja CONSTANCIA AVISOS.</li>
@@ -406,7 +434,7 @@ respaldos, despliegue). Eso está en la <em>Guía técnica del administrador</em
 <li>El tiempo fuera de la plataforma (Aviatur, la página de la aerolínea, correos, llamadas) no se puede medir: queda declarado en el catálogo <code>MEDICION TAREAS</code>.</li>
 <li>Los informes van <strong>por nivel y rol</strong>. El detalle por persona lo ven solo Yurani Prieto, Diego Caballero y David Sánchez. El detalle se guarda 13 meses.</li>
 </ul>
-<h3>3.18 Solicitudes sin orden de trabajo (#A139)</h3>
+<h3>3.19 Solicitudes sin orden de trabajo (#A139)</h3>
 <p>Desde el 3-dic-2026 (pedido de Yurani; caso SOL-000826) nadie envía una solicitud sin OT por descuido. Si el campo <em>Orden de trabajo</em> está vacío, al tocar <em>Crear Solicitud</em> sale <strong>«¿Este viaje se le cobra a un cliente?»</strong>: se escribe la OT ahí mismo, o quien crea la solicitud marca <strong>«Confirmo que este viaje no se le cobra a ningún cliente y que no tiene orden de trabajo»</strong> y la envía sin OT. También le sale a usted cuando registra un viaje.</p>
 <ul>
 <li>La confirmación <strong>queda en la solicitud con nombre y hora</strong>: en el detalle, junto a los datos corporativos, dice <strong>«Sin OT — … confirmó el … que no se le cobra a ningún cliente»</strong>. Lo mismo lee el aprobador en el correo y en «Mis aprobaciones», y quien aprueba las excepciones en su resumen.</li>

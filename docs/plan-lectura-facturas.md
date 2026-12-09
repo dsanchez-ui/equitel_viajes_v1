@@ -1,5 +1,10 @@
 # Plan — Lectura automática de facturas
 
+> **Estado (2026-12-09): construido como #A143** (`BUG_REPORT.md`), en `main` y pendiente de desplegar. Con 100 facturas reales y el
+> lector de la app: propone 98, 89 quedan idénticas a lo escrito por Laura y nunca propuso un total distinto del PDF (detalle en
+> `BUG_REPORT.md` #A143). Lo que sigue es el plan
+> original, con las decisiones de David.
+>
 > **Estado (2026-12-04): plan para la semana del 7-dic** (lunes 7 y miércoles 9; el martes 8 es festivo), **con las decisiones de
 > David ya tomadas (§7)**. Pedido de Yurani, por David (4-dic): *«que las facturas que vaya cargando Laura a la plataforma sean
 > leídas… que el sistema vaya detectando qué valores tienen y los vaya registrando en las columnas correspondientes… haciendo el

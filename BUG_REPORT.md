@@ -4831,3 +4831,100 @@ Después, en la segunda fila de Ana: *Pasaporte*, el nombre como sale en ese pas
 - **Hecho el 9-dic.** David pegó `AdminSidebar.html` y creó la versión nueva; el panel móvil publicado ya trae `isPassportProfileGroup` y el
   aviso nuevo (verificado en la página pública). David le mandó a Laura el mensaje con #A141 y #A142. Ajustar la segunda fila de Ana le
   toca a Laura.
+
+## **#A143 — Lectura de facturas: «Validar valores» lee el PDF y el área de compras registra**
+**Fecha:** 2026-12-09 · **Pedido por:** Yurani, por David (4-dic: *«que las facturas que vaya cargando Laura a la plataforma sean leídas…
+que el sistema vaya detectando qué valores tienen y los vaya registrando en las columnas correspondientes… haciendo el desglose con
+impuestos y demás»*). Decisiones de David (4-dic):
+- conceptos por separado y visibles en la hoja, porque la contadora revisa desde ahí y no es administradora;
+- con el clic de Laura: *«le dé clic a validar valores, le aparezcan los valores de cada factura y ella rectifique, de forma que no sea a
+  ciegas»*.
+
+Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). · **Estado:** en `main`, **pendiente de desplegar**.
+
+**Síntoma:** el área de compras escribía a mano en la hoja cada factura (número, fecha, valor, IVA y total; seis espacios por solicitud),
+copiándola del PDF que ya había subido a «Soportes». Con 907 facturas escritas desde abril, se colaban errores: por ejemplo, SOL-000437
+tiene una factura de hotel de $499.800 escrita como $840.818. Además, en septiembre cambió el reparto de los tiquetes: el cargo de
+Aviatur pasó a sumarse al valor.
+
+**Causa raíz:** no había cómo leer las facturas. Las de Aviatur (89 %) son PDF con texto que genera Crystal Reports, pero la plataforma no
+sale a internet (#A62), y la app no carga librerías bajo demanda (#A96) ni dependencias nuevas sin necesidad (#A108).
+
+**Fix:**
+- **Lector en el navegador, sin librerías ni IA:**
+  - `utils/pdfText.ts` saca el texto con `DecompressionStream` y la tabla `ToUnicode` de cada página (Crystal cambia los códigos de las
+    letras en cada página y repite los nombres de las fuentes). También lee cadenas hexadecimales, códigos de dos bytes y `ObjStm`.
+  - `utils/invoiceReader.ts` entiende el formato de Aviatur: número (sin guion, como lo escribe Laura), fecha de expedición (o de
+    vencimiento), «Total Factura» y cada línea (también si el nombre AVIATUR no sale en el texto, por el formato): tiquete (tarifa, IVA, tasa aeroportuaria, otros impuestos), hotel (valor, IVA) y cargo de
+    Aviatur («CAT Resolución Aerocivil…» y su IVA). Une los números que Crystal parte («112 .290,00»).
+  - **Nunca adivina:** si los conceptos no suman el total, no propone nada. Sin el rótulo «Total Factura», vale el total impreso solo si es
+    igual a la suma de los conceptos.
+- **«Validar valores»** (`components/InvoiceValidationModal.tsx`):
+  - en «Soportes», al terminar de subir un PDF («¿Validar ahora los valores de las facturas?») o con el botón **🧾 Validar valores**;
+  - una ficha por PDF sin registrar, con todo editable y «Registrar como factura n»;
+  - valida con la regla gemela antes de dejar registrar;
+  - lo que no se pudo leer (otro proveedor, escaneado) se escribe ahí mismo;
+  - en la lista de soportes, cada PDF registrado dice en qué factura quedó.
+- **Servidor:**
+  - `getInvoiceRegister` (las seis facturas, los PDF y en cuál quedó cada uno; reconoce también los escritos a mano por el nombre del
+    archivo);
+  - `getInvoicePdf` (solo un PDF que esté en `SOPORTES (JSON)` de esa solicitud);
+  - `registerInvoices`, bajo el candado. Valida cada factura con `_normalizeInvoice_` (gemelo de `utils/invoice.ts`), que el PDF sea de la
+    solicitud y que el número no esté en esta ni en otra («245-153345» = «245153345»). Usa solo espacios vacíos: uno con cualquier
+    celda escrita, aunque sea solo la fecha, cuenta como ocupado.
+  - Las tres son solo para administradores. Quién registra sale de la sesión.
+- **En la hoja:**
+  - valor = tarifa o valor del hotel; la columna de siempre = total − valor;
+  - cuatro columnas nuevas por factura: `DESGLOSE F<n> IVA`, `· TASAS E IMPUESTOS`, `· CARGO AVIATUR` y `· IVA CARGO AVIATUR`. Se
+    crean la primera vez, con su nota;
+  - la constancia en `LECTURA FACTURAS (JSON)`: espacio, PDF, quién, cuándo, lo leído, lo guardado y si se corrigió (`edited`);
+  - el evento `invoicesRegisteredBy`.
+- **Medición:** la tarea `registrar_facturas`, para comparar con el tiempo de escribirlas a mano.
+
+**Hoteles con consumos:** el valor es todo lo que cobra el hotel (alojamiento y consumos) y el impuesto al consumo va en «tasas e
+impuestos». Antes, a mano, el consumo iba en la columna del IVA. Laura puede corregirlo en la ficha antes de registrar.
+
+**Lo que no cubre, a propósito:**
+- otros proveedores y PDF escaneados (se escriben en la misma ficha);
+- notas crédito;
+- corregir una factura ya escrita (se hace en la hoja, como siempre);
+- leer en lote lo ya subido desde «Facturas por revisar» (cada solicitud se valida desde su «Soportes»).
+
+**Verificado:**
+- `tools/check-invoice-reader.cjs` (nuevo, en `npm run verify`):
+  - la regla gemela da lo mismo en los dos lados;
+  - el lector, con PDF sintéticos al estilo Crystal: códigos cambiados por página, la fuente puesta en un bloque anterior, TJ con
+    espaciado, hexadecimal y dos páginas. Casos: tiquete con cargo, hotel, número partido y total sin rótulo, uno que no suma, otro
+    proveedor, sin texto y un archivo que no es PDF;
+  - `Code.gs` sobre una hoja sintética: el registro, leer solo PDF de la solicitud, el siguiente espacio libre, cada concepto en su
+    columna, nunca sobrescribir (tampoco una factura con solo la fecha), repetidas aquí, en otra solicitud y en el mismo envío,
+    estados, constancia, evento, solo administradores y bajo el candado;
+  - la app: sin `type="number"` ni `type="date"`, sin cargas bajo demanda.
+- **Con facturas reales** (`tools/lector-facturas/`, lector de la app, 9-dic): de las 700 facturas de Aviatur registradas con su PDF se
+  alcanzaron a bajar 100, porque la red a Drive iba lenta (unos 20 segundos por archivo).
+  - **Propone 98.** No propone 2: una no trae el número en el texto (pide completarlo) y en otra los conceptos no suman el total.
+  - **De las 98, 89 quedan idénticas** a lo que escribió Laura (valor, IVA y total). **El lector nunca propuso un total distinto del que
+    dice el PDF.**
+  - Las demás son diferencias de lo escrito a mano o de convenciones:
+    - 2 totales distintos de lo escrito: SOL-000098, un error de digitación de $100 de lo escrito a mano; SOL-000091, una factura de hotel
+      de $905.114 de la que se registró la mitad en esta solicitud (repartida entre dos);
+    - 6 hoteles con una línea de consumos («Impuesto al Consumo»): Laura sumaba ese consumo a la columna del IVA; el lector deja su base en
+      el valor y el impuesto en «tasas e impuestos»;
+    - 1 tiquete escrito con otro reparto (el total de la aerolínea en el valor);
+    - en 3 la fecha escrita no es la del PDF (una tenía el número de factura en la columna de la fecha).
+  - Se arreglaron con esta medición: números partidos («112 .290,00»), total sin rótulo y facturas de Aviatur cuyo nombre no sale en el
+    texto. Antes, el prototipo en Python, con 60 facturas: total exacto en 51 de 56 leídas.
+- **De punta a punta** en `npm run prueba:local` con Chrome (exportación del 9-dic):
+  - en SOL-000836 (RESERVADO) se subieron una factura sintética con un número nuevo y una real ya registrada en otra solicitud;
+  - el aviso al subir y «Validar valores» leyeron las dos en el navegador, y la real salió con sus cifras;
+  - registrar las dos se detuvo: «La factura 245151680 ya está registrada en SOL-000014»;
+  - sin la real, la nueva quedó como factura 1, con cada concepto en su columna y la de siempre = $139.748.
+- `npm run verify` en verde.
+
+**Despliegue:**
+- Pegar `Code.gs` y crear la versión nueva del web app. Después, el push del frontend. No hay menú que correr: las columnas se crean
+  solas.
+- Las dos combinaciones funcionan:
+  - servidor nuevo con la app de antes: no cambia nada;
+  - app nueva con el servidor de antes: «Soportes» no muestra el botón, porque `getInvoiceRegister` no existe.
+- Después: avisarle a Laura (guía del área de compras §3.5) y a la contadora (columnas `DESGLOSE F<n> …`).
