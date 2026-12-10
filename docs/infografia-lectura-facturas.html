@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lectura de facturas — Portal de Viajes Equitel</title>
+<style>
+  /* Infografía de #A143 (10-dic-2026): la propuesta de lectura de facturas, para que Yurani la apruebe. Una hoja carta
+     vertical, sin scripts y sin emojis (no se imprimen igual en todos los equipos), con la paleta de las otras infografías. */
+  :root {
+    --brand: #D71920; --ink: #111827; --body: #374151; --muted: #6b7280; --line: #e5e7eb; --soft: #f9fafb;
+    --hoy: #b45309; --nuevo: #1d4ed8; --ok: #047857; --stop: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--body); background: #e5e7eb; font-size: 8pt; line-height: 1.3; }
+  .hoja { width: 215.9mm; min-height: 279.4mm; margin: 10mm auto; padding: 7mm 10mm 4mm; background: #fff; }
+  b { color: var(--ink); }
+
+  .cab { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid var(--brand);
+         padding-bottom: 2.5mm; margin-bottom: 3mm; }
+  .cab h1 { margin: 0; font-size: 16.5pt; color: var(--ink); letter-spacing: -0.4pt; line-height: 1.1; }
+  .cab .sub { margin: 1.5mm 0 0; font-size: 9pt; color: var(--muted); }
+  .cab .marca { text-align: right; font-size: 7.4pt; color: var(--muted); line-height: 1.45; white-space: nowrap; padding-left: 6mm; }
+  .cab .marca b { display: block; color: var(--brand); font-size: 10pt; letter-spacing: 0.3pt; }
+
+  h2 { font-size: 7.8pt; letter-spacing: 1.1pt; text-transform: uppercase; color: var(--muted); margin: 0 0 1.5mm; font-weight: 700; }
+  section { margin-bottom: 2.3mm; }
+
+  .regla { border-left: 4px solid var(--nuevo); background: #eff6ff; padding: 2.4mm 3.4mm; border-radius: 0 2mm 2mm 0;
+           font-size: 9.6pt; line-height: 1.38; color: var(--ink); }
+  .regla small { display: block; margin-top: 1.2mm; font-size: 8.2pt; color: var(--body); }
+
+  .dos { display: flex; gap: 3mm; }
+  .tarjeta { flex: 1; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 2mm; padding: 2mm 2.6mm; }
+  .tarjeta h3 { margin: 0 0 1mm; font-size: 9.4pt; color: var(--c); }
+  .tarjeta p { margin: 0 0 0.9mm; font-size: 7.8pt; }
+  .tarjeta p:last-child { margin-bottom: 0; }
+  .tarjeta ul { margin: 0.6mm 0 0; padding-left: 4.2mm; font-size: 7.6pt; }
+  .tarjeta li { margin-bottom: 0.4mm; }
+
+  .ej { display: flex; gap: 2mm; align-items: stretch; }
+  .ej .p { flex: 1; border: 1px solid var(--line); border-radius: 2mm; padding: 1.6mm 2.2mm; font-size: 7.4pt; }
+  .ej .p .n { display: inline-block; width: 4.4mm; height: 4.4mm; line-height: 4.4mm; text-align: center; border-radius: 50%;
+              background: var(--nuevo); color: #fff; font-weight: 700; font-size: 7.2pt; margin-right: 1.2mm; }
+  .ej .p .t { font-weight: 700; color: var(--ink); font-size: 8.3pt; }
+  .ej .p p { margin: 1mm 0 0; }
+
+  /* La ficha de «Validar valores», dibujada (cifras de ejemplo) */
+  .ficha { border: 1px solid #93c5fd; background: #f8fbff; border-radius: 2mm; padding: 2mm 2.6mm; }
+  .ficha .top { display: flex; justify-content: space-between; align-items: center; font-size: 8pt; margin-bottom: 1.4mm; }
+  .ficha .top .doc { font-weight: 700; color: var(--ink); }
+  .ficha .top .est { color: var(--ok); font-weight: 700; }
+  .ficha .top .chk { font-weight: 700; color: var(--ink); }
+  .ficha .top .chk i { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.6mm; background: var(--nuevo); margin-right: 1mm;
+                       vertical-align: -0.4mm; }
+  .campos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4mm 2mm; }
+  .campo span { display: block; font-size: 6.6pt; color: var(--muted); }
+  .campo div { border: 1px solid #cbd5e1; background: #fff; border-radius: 1mm; padding: 0.7mm 1.6mm; font-size: 7.8pt; color: var(--ink); text-align: right; }
+  .campo.izq div { text-align: left; }
+  .ficha .pie2 { margin-top: 1.4mm; font-size: 7pt; color: var(--muted); }
+  .ficha-nota { font-size: 7pt; color: var(--muted); margin-top: 1mm; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 7.7pt; }
+  th { text-align: left; font-size: 7.1pt; letter-spacing: 0.6pt; text-transform: uppercase; color: var(--muted);
+       border-bottom: 2px solid var(--line); padding: 1.1mm 2mm; }
+  td { border-bottom: 1px solid var(--line); padding: 0.35mm 2mm; vertical-align: top; }
+  td:first-child { font-weight: 700; color: var(--ink); width: 32%; }
+  td.num { text-align: right; white-space: nowrap; width: 15%; }
+  tr.nueva td { background: #eff6ff; }
+
+  .cifras { display: flex; gap: 2mm; }
+  .cifra { flex: 1; border: 1px solid var(--line); border-radius: 2mm; padding: 1.6mm 2.2mm; }
+  .cifra .v { font-size: 12.5pt; font-weight: 800; color: var(--ink); line-height: 1.05; letter-spacing: -0.3pt; }
+  .cifra .v small { font-size: 8pt; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .cifra .d { font-size: 7.2pt; margin-top: 0.6mm; }
+
+  .notas { display: flex; gap: 2mm; flex-wrap: wrap; }
+  .nota { flex: 1 1 30%; background: var(--soft); border: 1px solid var(--line); border-radius: 2mm; padding: 1.5mm 2.2mm; font-size: 7.3pt; }
+
+  .decidir { border: 1px dashed var(--brand); border-radius: 2mm; padding: 2mm 2.6mm; font-size: 7.7pt; }
+  .decidir ol { margin: 0.8mm 0 0; padding-left: 4.6mm; }
+  .decidir li { margin-bottom: 0.8mm; }
+  .pie { margin-top: 2mm; font-size: 7pt; color: var(--muted); text-align: right; }
+
+  @page { size: letter; margin: 0; }
+  @media print { html, body { background: #fff; } .hoja { margin: 0; } }
+  @media screen and (max-width: 760px) {
+    .hoja { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .dos, .ej, .cifras, .notas { flex-direction: column; }
+    .campos { grid-template-columns: repeat(2, 1fr); }
+    html, body { font-size: 10pt; }
+  }
+</style>
+</head>
+<body>
+<div class="hoja">
+
+  <div class="cab">
+    <div>
+      <h1>Lectura de facturas: la plataforma lee, compras confirma</h1>
+      <p class="sub">Propuesta para aprobación · diciembre de 2026 · cifras de la prueba del 9 de diciembre</p>
+    </div>
+    <div class="marca"><b>EQUITEL</b>Portal de Viajes<br>Área de compras</div>
+  </div>
+
+  <section>
+    <div class="regla">
+      Cuando el área de compras sube el PDF de una factura, <b>la plataforma lo lee y le propone las cifras</b>: número, fecha, valor,
+      impuestos, cargo de Aviatur y total. El área de compras <b>las revisa, corrige si hace falta y toca «Registrar»</b>.
+      <small><b>Nada se registra solo.</b> Cada concepto queda en su columna de la hoja, donde contabilidad lo revisa.</small>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hoy y con el cambio</h2>
+    <div class="dos">
+      <div class="tarjeta" style="--c: var(--hoy)">
+        <h3>Hoy</h3>
+        <p>El área de compras copia a mano cada factura en la hoja (más de <b>900 desde abril</b>). Así se cuelan errores: un total con
+          $100 de diferencia, un hotel registrado a la mitad, fechas que no son las del PDF, el cargo de Aviatur repartido de dos formas.</p>
+      </div>
+      <div class="tarjeta" style="--c: var(--nuevo)">
+        <h3>Con el cambio</h3>
+        <p>Se sube <b>igual que hoy</b> y la plataforma la lee en segundos, <b>concepto por concepto</b>. Lee las de Aviatur (<b>9 de
+          cada 10</b>); las de otros proveedores o escaneadas se escriben en la misma ficha, sin ir a la hoja.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Paso a paso</h2>
+    <div class="ej">
+      <div class="p"><span class="n">1</span><span class="t">Sube la factura</span><p>En «Cargar Facturas», como siempre. Al guardar, pregunta si se validan ya.</p></div>
+      <div class="p"><span class="n">2</span><span class="t">La plataforma la lee</span><p>Número, fecha, valor, IVA, tasas, cargo de Aviatur y total.</p></div>
+      <div class="p"><span class="n">3</span><span class="t">Compras revisa</span><p>Una ficha por factura, todo editable. Si algo no cuadra, lo dice.</p></div>
+      <div class="p"><span class="n">4</span><span class="t">Registra</span><p>Queda en la siguiente factura libre, cada concepto en su columna.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lo que ve el área de compras (cifras de ejemplo)</h2>
+    <div class="ficha">
+      <div class="top">
+        <span class="doc">Factura de Aviatur · tiquete con cargo</span>
+        <span><span class="est">Leída</span> &nbsp; <span class="chk"><i></i>Registrar como factura 1</span></span>
+      </div>
+      <div class="campos">
+        <div class="campo izq"><span>Número de factura</span><div>245999001</div></div>
+        <div class="campo izq"><span>Fecha</span><div>01/12/2026</div></div>
+        <div class="campo"><span>Valor (tarifa de la aerolínea)</span><div>412.000</div></div>
+        <div class="campo"><span>IVA</span><div>78.280</div></div>
+        <div class="campo"><span>Tasas e impuestos</span><div>31.400</div></div>
+        <div class="campo"><span>Cargo de Aviatur</span><div>25.267</div></div>
+        <div class="campo"><span>IVA del cargo</span><div>4.801</div></div>
+        <div class="campo"><span>Total de la factura</span><div>551.748</div></div>
+      </div>
+      <div class="pie2">IVA y demás (la columna de siempre): $139.748 = total menos valor.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lo que queda en la hoja</h2>
+    <table>
+      <tr><th>Columna</th><th>Qué guarda</th><th style="text-align:right">Ejemplo</th></tr>
+      <tr><td>Valor</td><td>La tarifa de la aerolínea o el valor del hotel. El cargo de Aviatur no va aquí.</td><td class="num">$412.000</td></tr>
+      <tr><td>IVA y demás (la de siempre)</td><td>El total menos el valor, como en lo escrito antes.</td><td class="num">$139.748</td></tr>
+      <tr class="nueva"><td>Desglose · IVA</td><td rowspan="1">Columna nueva: el IVA de la tarifa o del hotel.</td><td class="num">$78.280</td></tr>
+      <tr class="nueva"><td>Desglose · Tasas e impuestos</td><td>Columna nueva: tasa aeroportuaria y otros impuestos.</td><td class="num">$31.400</td></tr>
+      <tr class="nueva"><td>Desglose · Cargo de Aviatur</td><td>Columna nueva: lo que cobra Aviatur por la gestión.</td><td class="num">$25.267</td></tr>
+      <tr class="nueva"><td>Desglose · IVA del cargo</td><td>Columna nueva: el IVA de ese cargo.</td><td class="num">$4.801</td></tr>
+      <tr><td>Total</td><td>El total de la factura.</td><td class="num">$551.748</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>La prueba con facturas reales</h2>
+    <div class="cifras">
+      <div class="cifra"><div class="v">100</div><div class="d">facturas reales de Aviatur, ya escritas a mano, leídas otra vez.</div></div>
+      <div class="cifra"><div class="v">98</div><div class="d">propuso cifras. Las otras 2 no cuadraban y no propuso nada, como debe.</div></div>
+      <div class="cifra"><div class="v">89</div><div class="d">idénticas a lo escrito a mano. Las demás: errores o repartos distintos de lo escrito a mano.</div></div>
+      <div class="cifra"><div class="v">0</div><div class="d">totales propuestos distintos del que dice el PDF.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lo que cuida la plataforma</h2>
+    <div class="notas">
+      <div class="nota"><b>Nada sin el clic</b> del área de compras.</div>
+      <div class="nota"><b>Nunca adivina:</b> si no suma el total, no propone.</div>
+      <div class="nota"><b>Nunca escribe encima</b> de una factura ya registrada.</div>
+      <div class="nota"><b>No repite facturas:</b> dice en qué solicitud ya está.</div>
+      <div class="nota"><b>Nada sale de Equitel:</b> sin IA ni servicios externos.</div>
+      <div class="nota"><b>Lo demás no cambia:</b> cierre, dashboard y reportes.</div>
+    </div>
+  </section>
+
+  <div class="decidir">
+    <b>Para decidir</b>
+    <ol>
+      <li><b>¿Se aprueba para implementarlo?</b> Está construido y probado. Se activa desde las facturas nuevas; lo ya escrito no se toca.</li>
+      <li><b>Facturas de hotel con consumos</b> (alimentación, con «Impuesto al Consumo»): el valor incluye todo lo que cobra el hotel y
+        ese impuesto va en «tasas e impuestos». Hoy, a mano, el consumo se suma a la columna del IVA. ¿Se queda la forma nueva?</li>
+    </ol>
+  </div>
+
+
+</div>
+</body>
+</html>

@@ -1009,8 +1009,12 @@ autorización) y verificar antes de crear una versión nueva del web app.
       Olave mientras su H e I dicen Álvaro.
     - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
       después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
-- **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): en `main`, PENDIENTE DE DESPLEGAR.** Plan, decisiones y
-  medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en `BUG_REPORT.md` #A143.
+- **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): construido y probado, ESPERA LA APROBACIÓN DE YURANI.** Vive en la
+  rama `wip/a143-lectura-facturas`, no en `main`: David decidió no desplegarlo por ahora (10-dic). Para ella: la infografía de una hoja
+  `docs/infografia-lectura-facturas.pdf` (fuente: el `.html`). Le pregunta dos cosas: si se aprueba, y si se queda la forma nueva de las
+  facturas de hotel con consumos. Si aprueba: unir la rama a `main` (`git merge`), `npm run verify`, David pega `Code.gs` y crea la versión
+  nueva, y después el push. Plan, decisiones y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en
+  `BUG_REPORT.md` #A143.
   - **Orden:** David pega `Code.gs` y crea la versión nueva del web app; después, el push. Las dos combinaciones funcionan: con el servidor de
     antes, «Soportes» no muestra el botón.
   - **Después:** avisarle a Laura (guía del área de compras §3.5) y a la contadora (columnas `DESGLOSE F<n> …`). Revisar en la constancia

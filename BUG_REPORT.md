@@ -4840,7 +4840,8 @@ impuestos y demás»*). Decisiones de David (4-dic):
 - con el clic de Laura: *«le dé clic a validar valores, le aparezcan los valores de cada factura y ella rectifique, de forma que no sea a
   ciegas»*.
 
-Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). · **Estado:** en `main`, **pendiente de desplegar**.
+Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). · **Estado:** en la rama `wip/a143-lectura-facturas`,
+**espera la aprobación de Yurani** (David, 10-dic: no se despliega por ahora). Infografía para ella: `docs/infografia-lectura-facturas.pdf`.
 
 **Síntoma:** el área de compras escribía a mano en la hoja cada factura (número, fecha, valor, IVA y total; seis espacios por solicitud),
 copiándola del PDF que ya había subido a «Soportes». Con 907 facturas escritas desde abril, se colaban errores: por ejemplo, SOL-000437
