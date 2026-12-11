@@ -1018,12 +1018,15 @@ autorización) y verificar antes de crear una versión nueva del web app.
     Laura lo leído (`edited`).
   - **Un pantallazo (imagen) no se lee** (se probó en la reunión): no tiene texto. Leerlo pediría OCR (librería o IA, o el OCR de Drive con
     un permiso nuevo en el manifiesto), y las facturas de Aviatur llegan en PDF con texto: no se hizo.
-  - **Etapa 2 (pedido de Yurani y Laura del 11-dic): leer las facturas de la carpeta de Aviatur** («Facturas Aviatur», compartida por Laura:
-    `2026 / AVIATUR S.A.S / <mes> / <empresa> / <día>`; las que Laura ya registró van a la subcarpeta «OK Proceso») **y asociar cada una a su
-    solicitud** por el voucher o la reserva que Laura escribe en `No RESERVA`, la cédula del pasajero y las fechas. **Medido el 11-dic con
-    las 451 facturas de la carpeta:** por la reserva encuentra el 69 % sin equivocarse nunca; por cédula y fechas otro 23 %, con 9 errores
-    de 89 (por eso Laura confirma); el 8 % no la encuentra. Diseño, cifras y cuidados: §9 del plan; repetir con
-    `tools/lector-facturas/medir_asociacion.py --salida <fuera del repo>`. **Preguntar a David antes de construirla.**
+  - **Etapa 2 (#A144, leer las facturas de la carpeta de Aviatur y proponer su solicitud): CONSTRUIDA el 11-dic en la rama
+    `wip/a144-facturas-carpeta-aviatur`, NO en `main`. Espera la aprobación de Yurani y Laura.**
+    - Para ellas: la infografía `docs/infografia-asociar-facturas.pdf`, que está en esa rama, y el prototipo interactivo, que está en
+      Descargas del PC («Demo - Facturas de la carpeta de Aviatur.html»).
+    - Si aprueban:
+      1. `git merge wip/a144-facturas-carpeta-aviatur` en `main` y `npm run verify`;
+      2. David pega `Code.gs` y crea la versión nueva;
+      3. el push.
+    - Todo el detalle está en esa rama: `BUG_REPORT.md` #A144 y la §9 del plan.
   - **Medir con más facturas reales** (la red a Drive iba lenta el 9-dic):
     `python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida <carpeta fuera del repo>` las baja de a 8 y deja `lista.json`; después,
     `node tools/lector-facturas/medir-ts.cjs <esa carpeta>` corre el lector de la app y compara con lo que escribió Laura.
