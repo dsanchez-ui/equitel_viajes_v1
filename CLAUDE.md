@@ -854,6 +854,8 @@ components/
   ChangeControlPanel.tsx   Métricas → Cambios: costo de los cambios, penalidad y por unidad (#A103)
   InvoiceReviewPanel.tsx   Barra "Listas para cerrar" y "Facturas por revisar" del panel del analista (#A83)
   InvoiceValidationModal.tsx  «Validar valores»: lee las facturas subidas, el área de compras corrige y registra (#A143)
+  InvoiceFieldsEditor.tsx  Los campos de una factura (número, fecha, valor, IVA, tasas, cargo, total), iguales en las dos ventanas (#A143, #A144)
+  AviaturLinkModal.tsx     Facturas de la carpeta de Aviatur de una solicitud: confirmar, quitar, agregar otra y «Asociar y registrar» (#A144)
   ReservationModal.tsx     Registrar reserva (+ guardado parcial, #A57)
   SupportUploadModal.tsx   Soportes post-aprobación
   PassportUploadModal.tsx  Pasaportes (viajes internacionales)
@@ -887,6 +889,8 @@ utils/fare.ts              Tarifa del tiquete por noches y su justificación (ge
 utils/pdfText.ts           Texto de un PDF sin librerías: FlateDecode con DecompressionStream y ToUnicode por página (#A143)
 utils/invoiceReader.ts     Lo que dice una factura de Aviatur: número, fecha, total y cada concepto; nunca adivina (#A143)
 utils/invoice.ts           La factura que se va a registrar: pesos, número, fecha y que sumen (gemelo de Code.gs, #A143)
+utils/invoiceMatch.ts      De qué solicitud es una factura: misma reserva, o misma cédula y fechas; nunca registra (#A144)
+utils/aviaturInbox.ts      La bandeja de la carpeta de Aviatur: lee cada PDF una vez por sesión y agrupa las propuestas (#A144)
 utils/otherUnit.ts         Centro de costos de otra unidad: qué unidad paga y la lista agrupada del formulario (gemelo de Code.gs, #A133)
 utils/changeWindow.ts      Plazo para pedir un cambio de viaje (gemelo de Code.gs, #A103; sin tiquete comprado, #A120)
 utils/stageTimeline.ts     Etapas de la solicitud con su hora, lo que tardó cada una y quién la tuvo (#A121)
@@ -907,7 +911,7 @@ tools/check-cost-rules.cjs        Reglas de costos en pesos; frontend y backend 
 tools/check-purchase-stats.cjs    Estadísticas de compra con una hoja sintética, festivos y permiso (#A80)
 tools/check-purchase-info-rules.cjs  Aerolínea, canal y hotel; frontend y backend coinciden (#A82, #A94)
 tools/check-invoice-review.cjs       Facturas listas para cerrar y por revisar con una hoja sintética; nada se cierra solo (#A83)
-tools/check-invoice-reader.cjs       Lectura de facturas: regla gemela, el lector con PDF sintéticos al estilo Crystal y el registro en la hoja (#A143)
+tools/check-invoice-reader.cjs       Lectura de facturas: regla gemela, el lector con PDF sintéticos al estilo Crystal y el registro en la hoja (#A143); la carpeta de Aviatur: propuesta, bandeja, asociar y ocultar sobre una carpeta simulada (#A144)
 tools/check-price-tracking.cjs       Rastreo de precios: el proyecto aparte y Code.gs juntos sobre una hoja simulada (#A84)
 tools/check-savings-analysis.cjs     Caché del dashboard (alcance, invalidación, trozos, fallas) y cuentas de la proyección de ahorro (#A89, #A90)
 tools/check-webapp-links.cjs         Enlaces a páginas del web app con el dominio de Equitel (#A91)
@@ -928,7 +932,8 @@ tools/entorno-prueba/      Entorno de prueba local: build de producción + Code.
 tools/comparador-precios/  Comparador de precios (Google Flights vía SerpApi): prueba local y núcleo (comparador.cjs);
                            ignav.cjs + README-ignav.md: prueba de Ignav del 9-oct (descartada: no da las tarifas ni el equipaje bien)
 tools/comparador-precios/apps-script/  Proyecto de Apps Script APARTE del rastreo de precios (#A84): Rastreo.gs, manifiesto y guía
-tools/lector-facturas/     Medición del lector con facturas reales: medir_p0.py las baja (solo lectura, fuera del repo) y medir-ts.cjs corre el
+tools/lector-facturas/     medir_asociacion.py (#A144): mide con la carpeta de Aviatur qué solicitud propone la regla de la app (asociar-ts.cjs, texto-pdf.cjs).
+                           Medición del lector con facturas reales: medir_p0.py las baja (solo lectura, fuera del repo) y medir-ts.cjs corre el
                            lector de la app; prototipo_lector.py es el primer prototipo (Python). Las facturas no van al repo
 scripts/build-guia.cjs     Genera el HTML y el PDF de las guías y los publica en public/manuales/ (#A130)
 public/manuales/           Lo que abre el botón «Ayuda»: copias exactas de docs/, con nombre fijo (#A130)
@@ -1018,12 +1023,25 @@ autorización) y verificar antes de crear una versión nueva del web app.
     Laura lo leído (`edited`).
   - **Un pantallazo (imagen) no se lee** (se probó en la reunión): no tiene texto. Leerlo pediría OCR (librería o IA, o el OCR de Drive con
     un permiso nuevo en el manifiesto), y las facturas de Aviatur llegan en PDF con texto: no se hizo.
-  - **Etapa 2 (pedido de Yurani y Laura del 11-dic): leer las facturas de la carpeta de Aviatur** («Facturas Aviatur», compartida por Laura:
-    `2026 / AVIATUR S.A.S / <mes> / <empresa> / <día>`; las que Laura ya registró van a la subcarpeta «OK Proceso») **y asociar cada una a su
-    solicitud** por el voucher o la reserva que Laura escribe en `No RESERVA`, la cédula del pasajero y las fechas. **Medido el 11-dic con
-    las 451 facturas de la carpeta:** por la reserva encuentra el 69 % sin equivocarse nunca; por cédula y fechas otro 23 %, con 9 errores
-    de 89 (por eso Laura confirma); el 8 % no la encuentra. Diseño, cifras y cuidados: §9 del plan; repetir con
-    `tools/lector-facturas/medir_asociacion.py --salida <fuera del repo>`. **Preguntar a David antes de construirla.**
+  - **Etapa 2: #A144, CONSTRUIDA en la rama `wip/a144-facturas-carpeta-aviatur` y espera la aprobación de Yurani y Laura** (pedido del
+    11-dic; diseño de David del mismo día: *«para no crear más ruido en el dashboard»*).
+    - **Qué hace:** la barra de «Listas para cerrar» suma «📥 De la carpeta de Aviatur»: las facturas de la carpeta («Facturas Aviatur»,
+      `2026 / AVIATUR S.A.S / mes / empresa / día`) que no están registradas, leídas y con su solicitud propuesta.
+    - **Cómo propone la solicitud:**
+      - **por la reserva** (el PNR o el voucher del hotel está en `No RESERVA`): segura y marcada;
+      - **por la cédula y las fechas**: sin marcar, Laura confirma;
+      - **sin solicitud**: se asocia a mano o se oculta («No es de ninguna»).
+    - **Al registrar:** «Asociar y registrar» copia el PDF a los soportes y registra con las reglas de #A143. La carpeta de Aviatur no se
+      toca.
+    - **Medido el 11-dic** con las 451 facturas: por la reserva, 69 % sin un solo error; por cédula y fechas, 23 % con 9 errores de 89;
+      el 8 % no la encuentra.
+    - **Para Yurani y Laura:** la infografía `docs/infografia-asociar-facturas.pdf` y el prototipo interactivo (en Descargas del PC:
+      «Demo - Facturas de la carpeta de Aviatur.html»; la fuente, en `.demo-a144/`, fuera del repo).
+    - **Si aprueban:**
+      1. unir la rama a `main` y correr `npm run verify`;
+      2. David pega `Code.gs` y crea la versión nueva;
+      3. el push.
+      La cuenta del web app debe poder leer la carpeta (hoy está compartida con David). Detalle: `BUG_REPORT.md` #A144 y §9 del plan.
   - **Medir con más facturas reales** (la red a Drive iba lenta el 9-dic):
     `python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida <carpeta fuera del repo>` las baja de a 8 y deja `lista.json`; después,
     `node tools/lector-facturas/medir-ts.cjs <esa carpeta>` corre el lector de la app y compara con lo que escribió Laura.

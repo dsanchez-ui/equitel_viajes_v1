@@ -7,7 +7,8 @@ Uso (solo lectura, con el token del reporte diario de David):
    El 11-dic eran 451 PDF y 46 MB.
 2. Saca el texto con el lector de la app (texto-pdf.cjs).
 3. Lee de la hoja de producción solo las columnas que hacen falta (reserva, cédulas, fechas, estado, números de factura).
-4. Propone la solicitud de cada factura y la compara con la que escribió Laura (el número de factura en la hoja).
+4. Propone la solicitud de cada factura con la regla de la app (utils/invoiceMatch.ts, vía asociar-ts.cjs) y la compara con la que
+   escribió Laura (el número de factura en la hoja). También cuenta en cuántas difiere del prototipo en Python de este archivo.
 
 Imprime solo conteos y números de solicitud. --salida debe quedar FUERA del repositorio: las facturas traen nombres y cédulas.
 """
@@ -37,11 +38,16 @@ def listar(g):
 
 
 def bajar(g, a, salida):
+    """Baja un PDF si no está. Con la red lenta un archivo puede fallar: se omite y la medición sigue (devuelve False)."""
     dest = salida / (a['id'] + '.pdf')
     if dest.exists():
-        return
-    b = g._get(f"https://www.googleapis.com/drive/v3/files/{a['id']}", {'alt': 'media', 'supportsAllDrives': 'true'}, crudo=True)
+        return True
+    try:
+        b = g._get(f"https://www.googleapis.com/drive/v3/files/{a['id']}", {'alt': 'media', 'supportsAllDrives': 'true'}, crudo=True)
+    except Exception:
+        return False
     dest.write_bytes(b)
+    return True
 
 
 def hoja(g):
@@ -84,7 +90,7 @@ def solicitudes(filas):
         # Lo que escribe Laura en «No RESERVA»: PNR (6 letras y números), localizador NDC de LATAM (LA0354697OYRE) y voucher del hotel.
         toks = set(t for t in TOK.findall(str(f.get('No RESERVA') or '').upper()) if not t.isalpha() or len(t) == 6)
         ida = fecha(f.get('FECHA IDA'))
-        req[f['ID RESPUESTA']] = {'toks': toks, 'ced': set(digitos(f.get('CÉDULA PERSONA %d' % i)) for i in range(1, 6)) - {''},
+        req[f['ID RESPUESTA']] = {'raw_res': str(f.get('No RESERVA') or ''), 'toks': toks, 'ced': set(digitos(f.get('CÉDULA PERSONA %d' % i)) for i in range(1, 6)) - {''},
                                   'ida': ida, 'vue': fecha(f.get('FECHA VUELTA')) or ida, 'status': f.get('STATUS'),
                                   'compra': fecha(f.get('FECHA DE COMPRA DE TIQUETE'))}
     return req
@@ -130,6 +136,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--salida', required=True)
     ap.add_argument('--google', default=str(REPO.parent / 'ReporteDiario' / 'herramientas'))
+    ap.add_argument('--sin-bajar', action='store_true', help='medir solo con los PDF que ya están en --salida')
     a = ap.parse_args()
     salida = pathlib.Path(a.salida).expanduser().resolve()
     if salida == REPO or REPO in salida.parents:
@@ -142,8 +149,13 @@ def main():
     archivos = listar(g)
     pdfs = [x for x in archivos if x['name'].lower().endswith('.pdf')]
     print('PDF en la carpeta:', len(pdfs), '·', round(sum(int(x.get('size', 0)) for x in pdfs) / 1e6, 1), 'MB', flush=True)
-    with ThreadPoolExecutor(8) as ex:
-        list(ex.map(lambda x: bajar(g, x, salida), pdfs))
+    if not a.sin_bajar:
+        with ThreadPoolExecutor(8) as ex:
+            fallas = list(ex.map(lambda x: bajar(g, x, salida), pdfs)).count(False)
+        if fallas:
+            print('No se pudieron bajar', fallas, '(se miden las demás; repetir para completarlas)', flush=True)
+    pdfs = [x for x in pdfs if (salida / (x['id'] + '.pdf')).exists()]
+    print('Se miden', len(pdfs), 'PDF', flush=True)
     json.dump(archivos, open(salida / 'archivos.json', 'w'))
     subprocess.run(['node', str(REPO / 'tools/lector-facturas/texto-pdf.cjs'), str(salida), str(salida / 'textos.json')], check=True)
     textos = json.load(open(salida / 'textos.json'))
@@ -155,12 +167,25 @@ def main():
             if clave(f.get(k)):
                 verdad[clave(f.get(k))].add(f['ID RESPUESTA'])
     req = solicitudes(filas)
+    # La regla de la app (utils/invoiceMatch.ts), con las mismas solicitudes.
+    iso = lambda d: d.isoformat() if d else ''
+    json.dump([{'requestId': r, 'status': x['status'], 'reservationNumber': x['raw_res'], 'cedulas': sorted(x['ced']), 'departureDate': iso(x['ida']),
+                'returnDate': iso(x['vue']), 'purchaseDate': iso(x['compra'])} for r, x in req.items()], open(salida / 'solicitudes.json', 'w'))
+    subprocess.run(['node', str(REPO / 'tools/lector-facturas/asociar-ts.cjs'), str(salida / 'textos.json'), str(salida / 'solicitudes.json'),
+                    str(salida / 'propuestas.json')], check=True)
+    app = json.load(open(salida / 'propuestas.json'))
+    VIA = {'reserva': 'reserva', 'cedula': 'cedula+fechas', 'ninguna': 'ninguna'}
 
     res = collections.Counter()
+    distintas = 0
     for x in pdfs:
         t = textos.get(x['id'] + '.pdf', {})
         num = t.get('number') or clave(x['name'].rsplit('.', 1)[0])
-        via, cand = proponer(req, t.get('text', ''), fecha(t.get('date')))
+        via_py, cand_py = proponer(req, t.get('text', ''), fecha(t.get('date')))
+        a = app.get(x['id'] + '.pdf', {'via': 'ninguna', 'candidates': []})
+        via, cand = VIA[a['via']], a['candidates']
+        if (via, sorted(cand)) != (via_py, sorted(cand_py)):
+            distintas += 1
         tv = verdad.get(num, set())
         if not tv:
             estado = 'Laura aún no la registra'
@@ -176,6 +201,7 @@ def main():
         res[(prov, via, estado)] += 1
     for k, n in sorted(res.items()):
         print(' · '.join(k), n)
+    print('Propuestas distintas entre la app y el prototipo en Python:', distintas)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Facturas de la carpeta de Aviatur — Portal de Viajes Equitel</title>
+<style>
+  /* Infografía de #A144 (11-dic-2026): la etapa 2 de la lectura de facturas (tomar las facturas de la carpeta de Aviatur y
+     proponer su solicitud), para que Yurani y Laura la aprueben. Una hoja carta vertical, sin scripts y sin emojis. */
+  :root {
+    --brand: #D71920; --ink: #111827; --body: #374151; --muted: #6b7280; --line: #e5e7eb; --soft: #f9fafb;
+    --hoy: #b45309; --nuevo: #1d4ed8; --ok: #047857; --stop: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--body); background: #e5e7eb; font-size: 8pt; line-height: 1.3; }
+  .hoja { width: 215.9mm; min-height: 279.4mm; margin: 10mm auto; padding: 7mm 10mm 4mm; background: #fff; }
+  b { color: var(--ink); }
+
+  .cab { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid var(--brand);
+         padding-bottom: 2.5mm; margin-bottom: 3mm; }
+  .cab h1 { margin: 0; font-size: 16.5pt; color: var(--ink); letter-spacing: -0.4pt; line-height: 1.1; }
+  .cab .sub { margin: 1.5mm 0 0; font-size: 9pt; color: var(--muted); }
+  .cab .marca { text-align: right; font-size: 7.4pt; color: var(--muted); line-height: 1.45; white-space: nowrap; padding-left: 6mm; }
+  .cab .marca b { display: block; color: var(--brand); font-size: 10pt; letter-spacing: 0.3pt; }
+
+  h2 { font-size: 7.8pt; letter-spacing: 1.1pt; text-transform: uppercase; color: var(--muted); margin: 0 0 1.5mm; font-weight: 700; }
+  section { margin-bottom: 2.3mm; }
+
+  .regla { border-left: 4px solid var(--nuevo); background: #eff6ff; padding: 2.4mm 3.4mm; border-radius: 0 2mm 2mm 0;
+           font-size: 9.6pt; line-height: 1.38; color: var(--ink); }
+  .regla small { display: block; margin-top: 1.2mm; font-size: 8.2pt; color: var(--body); }
+
+  .dos { display: flex; gap: 3mm; }
+  .tarjeta { flex: 1; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 2mm; padding: 2mm 2.6mm; }
+  .tarjeta h3 { margin: 0 0 1mm; font-size: 9.4pt; color: var(--c); }
+  .tarjeta p { margin: 0 0 0.9mm; font-size: 7.8pt; }
+  .tarjeta p:last-child { margin-bottom: 0; }
+  .tarjeta ul { margin: 0.6mm 0 0; padding-left: 4.2mm; font-size: 7.6pt; }
+  .tarjeta li { margin-bottom: 0.4mm; }
+
+  .ej { display: flex; gap: 2mm; align-items: stretch; }
+  .ej .p { flex: 1; border: 1px solid var(--line); border-radius: 2mm; padding: 1.6mm 2.2mm; font-size: 7.4pt; }
+  .ej .p .n { display: inline-block; width: 4.4mm; height: 4.4mm; line-height: 4.4mm; text-align: center; border-radius: 50%;
+              background: var(--nuevo); color: #fff; font-weight: 700; font-size: 7.2pt; margin-right: 1.2mm; }
+  .ej .p .t { font-weight: 700; color: var(--ink); font-size: 8.3pt; }
+  .ej .p p { margin: 1mm 0 0; }
+
+  /* La ficha de «Validar valores», dibujada (cifras de ejemplo) */
+  .ficha { border: 1px solid #93c5fd; background: #f8fbff; border-radius: 2mm; padding: 2mm 2.6mm; }
+  .ficha .top { display: flex; justify-content: space-between; align-items: center; font-size: 8pt; margin-bottom: 1.4mm; }
+  .ficha .top .doc { font-weight: 700; color: var(--ink); }
+  .ficha .top .est { color: var(--ok); font-weight: 700; }
+  .ficha .top .chk { font-weight: 700; color: var(--ink); }
+  .ficha .top .chk i { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.6mm; background: var(--nuevo); margin-right: 1mm;
+                       vertical-align: -0.4mm; }
+  .campos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4mm 2mm; }
+  .campo span { display: block; font-size: 6.6pt; color: var(--muted); }
+  .campo div { border: 1px solid #cbd5e1; background: #fff; border-radius: 1mm; padding: 0.7mm 1.6mm; font-size: 7.8pt; color: var(--ink); text-align: right; }
+  .campo.izq div { text-align: left; }
+  .ficha .pie2 { margin-top: 1.4mm; font-size: 7pt; color: var(--muted); }
+  .ficha-nota { font-size: 7pt; color: var(--muted); margin-top: 1mm; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 7.7pt; }
+  th { text-align: left; font-size: 7.1pt; letter-spacing: 0.6pt; text-transform: uppercase; color: var(--muted);
+       border-bottom: 2px solid var(--line); padding: 1.1mm 2mm; }
+  td { border-bottom: 1px solid var(--line); padding: 0.35mm 2mm; vertical-align: top; }
+  td:first-child { font-weight: 700; color: var(--ink); width: 32%; }
+  td.num { text-align: right; white-space: nowrap; width: 15%; }
+  tr.nueva td { background: #eff6ff; }
+
+  .cifras { display: flex; gap: 2mm; }
+  .cifra { flex: 1; border: 1px solid var(--line); border-radius: 2mm; padding: 1.6mm 2.2mm; }
+  .cifra .v { font-size: 12.5pt; font-weight: 800; color: var(--ink); line-height: 1.05; letter-spacing: -0.3pt; }
+  .cifra .v small { font-size: 8pt; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .cifra .d { font-size: 7.2pt; margin-top: 0.6mm; }
+
+  .notas { display: flex; gap: 2mm; flex-wrap: wrap; }
+  .nota { flex: 1 1 30%; background: var(--soft); border: 1px solid var(--line); border-radius: 2mm; padding: 1.5mm 2.2mm; font-size: 7.3pt; }
+
+  .decidir { border: 1px dashed var(--brand); border-radius: 2mm; padding: 2mm 2.6mm; font-size: 7.7pt; }
+  .decidir ol { margin: 0.8mm 0 0; padding-left: 4.6mm; }
+  .decidir li { margin-bottom: 0.8mm; }
+  .pie { margin-top: 2mm; font-size: 7pt; color: var(--muted); text-align: right; }
+
+  .tres { display: flex; gap: 2.4mm; }
+  .via { flex: 1; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 0 2mm 2mm 0; padding: 1.8mm 2.4mm; font-size: 7.6pt; }
+  .via .k { font-weight: 800; color: var(--c); font-size: 8.8pt; }
+  .via .pct { float: right; font-weight: 800; color: var(--ink); font-size: 11pt; line-height: 1; }
+  .via p { margin: 0.9mm 0 0; }
+  .badge { display: inline-block; font-size: 7pt; font-weight: 700; border-radius: 1mm; padding: 0.3mm 1.4mm; }
+  .badge.v { color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; }
+  .badge.a { color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; }
+  .ficha .top .chk i.vacio { background: #fff; border: 1px solid #64748b; }
+  .ficha .link { color: var(--nuevo); font-weight: 700; margin-left: 2mm; }
+  .resumen { background: var(--soft); border: 1px solid var(--line); border-radius: 1.5mm; padding: 1.2mm 2mm; font-size: 7.2pt; margin-bottom: 1.6mm;
+             display: grid; grid-template-columns: 1fr 1fr; gap: 0.3mm 4mm; }
+  .resumen span { color: var(--muted); }
+  .acciones { margin-top: 1.4mm; font-size: 7.2pt; color: var(--muted); }
+  .acciones b { color: var(--nuevo); }
+
+  @page { size: letter; margin: 0; }
+  @media print { html, body { background: #fff; } .hoja { margin: 0; } }
+  @media screen and (max-width: 760px) {
+    .hoja { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .dos, .ej, .cifras, .notas { flex-direction: column; }
+    .campos { grid-template-columns: repeat(2, 1fr); }
+    html, body { font-size: 10pt; }
+  }
+</style>
+</head>
+<body>
+<div class="hoja">
+
+  <div class="cab">
+    <div>
+      <h1>Facturas de la carpeta de Aviatur</h1>
+      <p class="sub">La plataforma encuentra la solicitud de cada factura · propuesta, etapa 2 de la lectura de facturas · diciembre de 2026</p>
+    </div>
+    <div class="marca"><b>EQUITEL</b>Portal de Viajes<br>Área de compras</div>
+  </div>
+
+  <section>
+    <div class="regla">
+      Las facturas que dejan en la carpeta de Aviatur <b>ya no se bajan ni se suben</b>: la plataforma las toma de ahí, las lee y
+      <b>propone a qué solicitud pertenece cada una</b>. El área de compras abre la factura, <b>confirma que es de esa solicitud</b>,
+      revisa las cifras y toca «Asociar y registrar».
+      <small><b>Nada se registra solo.</b> El PDF queda en los soportes de la solicitud y las cifras en la hoja, como con «Validar valores».
+        La carpeta de Aviatur no se toca: no se mueve ni se borra nada.</small>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hoy y con el cambio</h2>
+    <div class="dos">
+      <div class="tarjeta" style="--c: var(--hoy)">
+        <h3>Hoy (versión 1)</h3>
+        <p>El área de compras baja cada PDF de la carpeta, busca a qué solicitud pertenece, lo sube en «Cargar Facturas» y toca
+          «Validar valores».</p>
+      </div>
+      <div class="tarjeta" style="--c: var(--nuevo)">
+        <h3>Con el cambio</h3>
+        <p>En la barra de facturas del panel (la de «Listas para cerrar») aparecen las de la carpeta <b>con su solicitud propuesta</b>.
+          Se abren, se confirman y se registran en un solo paso. Si una factura no está en la carpeta, se sube como hoy.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cómo encuentra la solicitud · prueba con las 381 facturas de la carpeta que compras ya había registrado</h2>
+    <div class="tres">
+      <div class="via" style="--c: var(--ok)"><span class="pct">69 %</span><span class="k">Misma reserva</span>
+        <p>El PNR del tiquete o el voucher del hotel es el que se escribió en «No. reserva». <b>No se equivocó en ninguna (261).</b> Viene marcada para registrar.</p></div>
+      <div class="via" style="--c: var(--hoy)"><span class="pct">23 %</span><span class="k">Misma cédula y fechas</span>
+        <p>Un pasajero de la factura viaja en esa solicitud y las fechas cuadran. <b>Se equivocó en 9 de 89</b> (viajeros frecuentes): viene sin marcar y el
+          área de compras confirma.</p></div>
+      <div class="via" style="--c: var(--muted)"><span class="pct">8 %</span><span class="k">Sin solicitud segura</span>
+        <p>Otro código de reserva o sin cédula. El área de compras escribe la solicitud o la marca «No es de ninguna».</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Paso a paso</h2>
+    <div class="ej">
+      <div class="p"><span class="n">1</span><span class="t">Abre la barra</span><p>«De la carpeta de Aviatur: N por registrar». La plataforma las lee y las ordena.</p></div>
+      <div class="p"><span class="n">2</span><span class="t">Abre la solicitud</span><p>Resumen del viaje y el enlace a cada factura para compararla.</p></div>
+      <div class="p"><span class="n">3</span><span class="t">Confirma</span><p>«Es de esta solicitud», «No es de esta solicitud» o «Agregar otra de la carpeta».</p></div>
+      <div class="p"><span class="n">4</span><span class="t">Asocia y registra</span><p>El PDF pasa a los soportes; las cifras, a su columna de la hoja.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lo que ve el área de compras (datos de ejemplo)</h2>
+    <div class="ficha">
+      <div class="resumen">
+        <div><span>Solicitud:</span> <b>SOL-000902</b> · Medellín a Bogotá · 24 al 27 de noviembre</div>
+        <div><span>No. reserva:</span> LA0351234ABCD · <span>Cotizado:</span> $1.273.800</div>
+      </div>
+      <div class="top">
+        <span class="doc">164357702.pdf <span class="link">Abrir el PDF</span></span>
+        <span><span class="est">Leída</span> &nbsp; <span class="chk"><i class="vacio"></i>Es de esta solicitud: registrar</span></span>
+      </div>
+      <div style="margin-bottom:1.4mm"><span class="badge a">Misma cédula 1000000002 y fechas: confirme que es de esta solicitud</span></div>
+      <div class="campos">
+        <div class="campo izq"><span>Número de factura</span><div>164357702</div></div>
+        <div class="campo izq"><span>Fecha</span><div>28/11/2026</div></div>
+        <div class="campo"><span>Valor (hotel)</span><div>520.000</div></div>
+        <div class="campo"><span>IVA</span><div>98.800</div></div>
+        <div class="campo"><span>Tasas e impuestos</span><div>0</div></div>
+        <div class="campo"><span>Cargo de Aviatur</span><div>0</div></div>
+        <div class="campo"><span>IVA del cargo</span><div>0</div></div>
+        <div class="campo"><span>Total de la factura</span><div>618.800</div></div>
+      </div>
+      <div class="acciones">Debajo: <b>No es de esta solicitud</b> · <b>Agregar otra factura de la carpeta</b> · <b>Asociar y registrar</b>. Por la reserva se ve en verde:
+        <span class="badge v">Misma reserva KQ7TZM</span>, y viene marcada.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lo que cuida la plataforma</h2>
+    <div class="notas">
+      <div class="nota"><b>Nada sin el clic</b> del área de compras.</div>
+      <div class="nota"><b>La carpeta de Aviatur no se toca:</b> se copia el PDF.</div>
+      <div class="nota"><b>No repite facturas:</b> ni la ya registrada ni la ya asociada.</div>
+      <div class="nota"><b>Lo de cédula y fechas</b> se confirma una a una.</div>
+      <div class="nota"><b>Nada sale de Equitel:</b> sin IA ni servicios externos.</div>
+      <div class="nota"><b>Lo demás no cambia:</b> «Validar valores», cierre y reportes.</div>
+    </div>
+  </section>
+
+  <div class="decidir">
+    <b>Para decidir</b>
+    <ol>
+      <li><b>¿Se aprueba para implementarlo?</b> Está construido y probado. Muestra las facturas que llegaron a la carpeta desde el
+        <b>1 de diciembre de 2026</b>: las de antes ya están registradas a mano.</li>
+      <li><b>La carpeta debe seguir compartida</b> con la cuenta con la que corre la plataforma (hoy, la de David). Si se cambia de carpeta,
+        se cambia en una configuración, sin tocar el código.</li>
+    </ol>
+  </div>
+
+  <div class="pie">Portal de Viajes Equitel · #A144 · 11 de diciembre de 2026</div>
+</div>
+</body>
+</html>

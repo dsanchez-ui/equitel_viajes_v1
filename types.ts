@@ -968,6 +968,8 @@ export interface InvoiceFile {
 
 /** #A143: las facturas de una solicitud para «Validar valores». */
 export interface InvoiceRegister {
+  /** #A144: el servidor sabe tomar facturas de la carpeta de Aviatur. */
+  folderInbox?: boolean;
   requestId: string;
   status: string;
   canRegister: boolean;
@@ -990,6 +992,37 @@ export interface InvoiceToRegister {
   total: string | number;
   /** Lo que propuso el lector (solo para la constancia: cuánto se corrigió). */
   read?: Record<string, string | number | null> | null;
+}
+
+/** #A144: una factura de la carpeta de Aviatur que falta por registrar. */
+export interface AviaturInboxFile {
+  id: string;
+  name: string;
+  /** Enlace para abrirla en Drive. */
+  url: string;
+  created: string;
+  size: number;
+  /** Dónde está en la carpeta: empresa y día. */
+  place?: string;
+}
+
+/** #A144: la bandeja de la carpeta de Aviatur. `registered` = { número de factura (clave): solicitud } de todas las registradas. */
+export interface AviaturInbox {
+  enabled: boolean;
+  reason?: string;
+  folderUrl: string;
+  folderName?: string;
+  from: string;
+  listedAt?: string;
+  files: AviaturInboxFile[];
+  registered: Record<string, string>;
+  omitted: number;
+}
+
+/** #A144: lo que se manda para asociar una factura de la carpeta a una solicitud y registrarla. */
+export interface InvoiceToLink extends Omit<InvoiceToRegister, 'fileId'> {
+  folderFileId: string;
+  match?: { via: string; detail: string } | null;
 }
 
 export interface InvoiceReview {

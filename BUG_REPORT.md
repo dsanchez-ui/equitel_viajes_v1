@@ -4933,3 +4933,104 @@ impuestos». Antes, a mano, el consumo iba en la columna del IVA. Laura puede co
   - servidor nuevo con la app de antes: no cambia nada;
   - app nueva con el servidor de antes: «Soportes» no muestra el botón, porque `getInvoiceRegister` no existe.
 - Después: avisarle a Laura (guía del área de compras §3.5) y a la contadora (columnas `DESGLOSE F<n> …`).
+
+---
+
+## **#A144 — Facturas de la carpeta de Aviatur: la plataforma propone su solicitud y el área de compras confirma (etapa 2 de #A143)**
+
+**Fecha:** 2026-12-11 · **Pedido por:** Yurani y Laura en la reunión «Revisión Facturas Tiquetes» del 11-dic, al aprobar la versión 1.
+- Laura: *«no sé si lo de la factura se pueda desde el archivo que te compartí»*.
+- Yurani: *«que lea la factura y de una vez la cargue a la carpetica»*.
+
+**Diseño de David (11-dic):**
+- usar la barra que ya existe arriba del panel, *«para no crear más ruido en el dashboard»*;
+- mostrar qué solicitudes tienen facturas que *«potencialmente les pueden pertenecer, pero que no es seguro»*;
+- abrirlas con los enlaces a las facturas para que Laura revise;
+- que pueda quitarlas, elegir otras de la carpeta o subir el PDF;
+- y que el sistema lea y registre.
+
+· **Estado:** construido y probado en la rama `wip/a144-facturas-carpeta-aviatur`. **Espera la aprobación de Yurani y Laura**: infografía
+`docs/infografia-asociar-facturas.pdf` y prototipo interactivo. Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md) §9.
+
+**Síntoma:** con la versión 1, Laura todavía baja cada PDF de la carpeta donde se lo dejan («Facturas Aviatur» en Drive), busca la
+solicitud, lo sube en «Soportes» y toca «Validar valores».
+
+**Causa raíz:** la plataforma no conocía esa carpeta ni tenía cómo saber de qué solicitud es cada factura. **Sí puede saberlo:** las
+facturas de Aviatur traen la reserva y la cédula del pasajero.
+- El tiquete trae `-Reserva: JMMHN6`.
+- El hotel trae `Voucher : 32203898` y la estadía.
+- Laura escribe en «No RESERVA» el PNR **y también el voucher del hotel**.
+
+**Medición (11-dic, `tools/lector-facturas/medir_asociacion.py`).** Con las 451 facturas de la carpeta, de agosto a diciembre, y las
+381 de Aviatur que Laura ya había registrado (la respuesta correcta):
+- **por la reserva** encuentra el 69 % y **no se equivocó nunca**;
+- **por la cédula y las fechas**, otro 23 %, pero se equivocó en 9 de 89 (viajeros frecuentes con dos viajes cercanos);
+- el 8 % no la encuentra.
+
+**Fix:**
+- **`utils/invoiceMatch.ts`** (nuevo) saca de la factura la reserva, el voucher, las cédulas, los pasajeros y la estadía, y propone la
+  solicitud en este orden:
+  1. misma reserva: un código está en «No RESERVA»;
+  2. misma cédula y fechas: la estadía cae en el viaje, o la factura sale cerca de la compra y del viaje;
+  3. ninguna.
+  Si dos empatan, las propone las dos. Nunca registra.
+- **`utils/aviaturInbox.ts`** (nuevo) lee cada PDF una vez por sesión, con el mismo lector de #A143, en el navegador, y lo agrupa:
+  - con su solicitud;
+  - por confirmar;
+  - sin solicitud segura.
+  Guarda en el equipo los «No es de esta solicitud».
+- **Servidor** (`Code.gs`, solo administradores, sin internet ni permisos nuevos: `DriveApp` ya se usaba):
+  - `getAviaturInbox`: lista los PDF de la carpeta y sus subcarpetas, de a 40 carpetas por búsqueda, con 10 minutos de caché. Solo
+    trae los modificados desde `AVIATUR_INVOICES_FROM` (2026-12-01). Quita los ya asociados (constancia), los ocultados y los que se
+    llaman como una factura registrada. Devuelve también las claves registradas: la app descarta las que, leídas, ya estaban
+    registradas con otro nombre.
+  - `getAviaturInvoicePdf`: entrega el PDF solo si está dentro de la carpeta.
+  - `linkAviaturInvoices`:
+    1. valida todo antes de copiar, con `registerInvoices(..., { dryRun: true })`: estado, repetidas, sumas, espacios;
+    2. copia el PDF a la carpeta de la solicitud, con el número de la factura como nombre, y lo agrega a `SOPORTES (JSON)` con
+       `fromFolder`;
+    3. registra, con la constancia `source: 'carpeta'`, `folderFileId` y `match`.
+    La carpeta de Aviatur no se toca.
+  - `omitAviaturInvoice`: oculta, con su motivo, en la hoja oculta `FACTURAS CARPETA OMITIDAS`.
+  - La carpeta se cambia con la propiedad `AVIATUR_INVOICES_FOLDER_ID`.
+- **App:**
+  - **La barra de «Listas para cerrar»** suma *«📥 De la carpeta de Aviatur: N por registrar»* y, al abrirla, las tres listas.
+    «Facturas por revisar» marca *«📥 N facturas en la carpeta»* en la solicitud que las tiene.
+  - **`AviaturLinkModal.tsx`** (nuevo, igual a «Validar valores»; los campos salen de `InvoiceFieldsEditor.tsx`, que ahora comparten
+    las dos) muestra:
+    - el resumen de la solicitud;
+    - «Abrir el PDF»;
+    - el motivo de la propuesta (verde por reserva, marcada; ámbar por cédula, **sin marcar**: Laura la confirma);
+    - «No es de esta solicitud»;
+    - «＋ Agregar otra factura de la carpeta», con buscador;
+    - «Asociar y registrar».
+  - **«Soportes»** suma *«📥 Tomar facturas de la carpeta de Aviatur»*.
+  - Tarea de medición `asociar_facturas`.
+
+**Lo que no cubre, a propósito:**
+- No registra nada solo: con 9 errores de 89 por cédula, la confirmación es de Laura (regla 7).
+- No mueve ni borra nada en la carpeta de Aviatur.
+- No muestra lo anterior al 1-dic: Laura ya lo registró a mano.
+- Una solicitud PROCESADO se propone, pero no deja registrar, como en #A143.
+
+**Verificado:**
+- `npm run verify` en verde. `check-invoice-reader.cjs` pasa de 108 a 155 comprobaciones:
+  - la regla con textos como los reales (PNR, LATAM partido, voucher, cédula de relleno, dos viajes empatados);
+  - el servidor sobre una carpeta de Drive simulada: bandeja, fuera de la carpeta, no PDF, PROCESADO y repetida sin copiar nada,
+    copia a los soportes, constancia, dos veces no, ocultar, sin acceso;
+  - el cableado de la app.
+- Prototipo con la app real y un servidor simulado, recorrido en Chrome: segura, por confirmar, a mano, ocultar, desde «Soportes» y
+  la hoja.
+- **La regla de la app es la medida:** `medir_asociacion.py` ahora corre `utils/invoiceMatch.ts` y la compara con el prototipo en
+  Python. Con 68 facturas reales (la red móvil del 11-dic no dejó bajar las 451 otra vez) dio **0 propuestas distintas**.
+
+**Despliegue (cuando se apruebe):**
+1. Unir la rama a `main` y correr `npm run verify`.
+2. David pega `Code.gs` y crea la versión nueva del web app; después, el push.
+
+Las dos combinaciones funcionan:
+- con el servidor de antes, la barra no muestra la carpeta («Acción desconocida») y «Soportes» no ofrece el botón (`folderInbox`);
+- con la app de antes, no cambia nada.
+
+La cuenta con la que corre el web app debe poder leer la carpeta: hoy está compartida con David. Después, avisarle a Laura (guía del
+área de compras §3.5, «Facturas que llegan a la carpeta de Aviatur»).

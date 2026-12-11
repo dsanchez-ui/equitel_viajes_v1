@@ -5,6 +5,7 @@ import { TravelRequest, SupportFile, InvoiceRegister } from '../types';
 import { gasService } from '../services/gasService';
 import { ConfirmationDialog } from './ConfirmationDialog';
 import { InvoiceValidationModal } from './InvoiceValidationModal';
+import { AviaturLinkModal } from './AviaturLinkModal';
 
 interface SupportUploadModalProps {
   request: TravelRequest;
@@ -38,6 +39,7 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
   // #A143: las facturas registradas y «Validar valores». Si el servidor es anterior (no tiene la acción), no se muestra nada.
   const [invoiceRegister, setInvoiceRegister] = useState<InvoiceRegister | null>(null);
   const [showValidation, setShowValidation] = useState(false);
+  const [showFolder, setShowFolder] = useState(false); // #A144
   const loadInvoiceRegister = () => {
     gasService.getInvoiceRegister(request.requestId)
       .then(setInvoiceRegister)
@@ -291,6 +293,16 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
         onCancel={dialog.onCancel}
       />
 
+      {showFolder && (
+        <AviaturLinkModal
+          request={request}
+          initial={[]}
+          inbox={null}
+          allRequests={[request]}
+          onClose={(changed) => { setShowFolder(false); if (changed) onSuccess(); }}
+        />
+      )}
+
       {showValidation && (
         <InvoiceValidationModal
           requestId={request.requestId}
@@ -438,6 +450,18 @@ export const SupportUploadModal: React.FC<SupportUploadModalProps> = ({ request,
                   className="w-full inline-flex justify-center rounded-md shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 disabled:opacity-50 sm:text-sm"
                 >
                   🧾 Validar valores ({unregisteredPdfs} PDF sin registrar)
+                </button>
+              )}
+              {/* #A144: tomar la factura de la carpeta de Aviatur en vez de bajarla y subirla. */}
+              {!isProcessed && invoiceRegister && invoiceRegister.canRegister && invoiceRegister.folderInbox && !hasChanges && (
+                <button
+                  type="button"
+                  onClick={() => setShowFolder(true)}
+                  disabled={loading}
+                  data-take-from-folder
+                  className="w-full inline-flex justify-center rounded-md border border-indigo-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 sm:text-sm"
+                >
+                  📥 Tomar facturas de la carpeta de Aviatur
                 </button>
               )}
               {!isProcessed && hasChanges && (

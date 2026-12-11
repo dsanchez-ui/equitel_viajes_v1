@@ -162,6 +162,10 @@ pide un lector parecido: el extractor de texto de este plan sirve para los PDF c
 
 ## 9. Etapa 2: tomar las facturas de la carpeta de Aviatur y encontrar su solicitud (pedido del 11-dic)
 
+> **Construido como #A144** (rama `wip/a144-facturas-carpeta-aviatur`), con el diseño de David del 11-dic. Usa la barra de «Listas para
+> cerrar», sin pantallas nuevas en el panel, y abre por solicitud una ventana igual a «Validar valores». Espera la aprobación de Yurani y
+> Laura: infografía `docs/infografia-asociar-facturas.pdf`. Detalle en `BUG_REPORT.md` #A144. Abajo, el análisis que lo sustenta.
+
 **El pedido** (reunión «Revisión Facturas Tiquetes», 11-dic, al aprobar la versión 1). Laura: *«no sé si lo de la factura se pueda desde el
 archivo que te compartí»*. Yurani: *«que lea la factura y de una vez la cargue a la carpetica»*. Hoy Laura baja cada PDF de la carpeta
 donde se lo dejan, lo sube a la solicitud en «Soportes» y después valida. La etapa 2 se ahorra la bajada y la subida: la plataforma toma el

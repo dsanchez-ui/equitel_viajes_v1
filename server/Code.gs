@@ -602,7 +602,7 @@ function doPost(e) {
  * Main API Dispatcher
  */
 function dispatch(action, payload) {
-  const isWriteAction = ['ackPolicyNotice', 'createRequest', 'updateRequest', 'uploadSupportFile', 'uploadOptionImage', 'closeRequest', 'requestModification', 'updateAdminPin', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'deleteDriveFile', 'anularSolicitud', 'cancelOwnRequest', 'generateReport', 'createReportTemplate', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'uploadPassport', 'setPurchaseInfo', 'dismissInvoiceAlert', 'requestTripChange', 'setSavingsExclusion', 'uploadCostEvidence', 'registerInvoices'].includes(action);
+  const isWriteAction = ['ackPolicyNotice', 'createRequest', 'updateRequest', 'uploadSupportFile', 'uploadOptionImage', 'closeRequest', 'requestModification', 'updateAdminPin', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'deleteDriveFile', 'anularSolicitud', 'cancelOwnRequest', 'generateReport', 'createReportTemplate', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'uploadPassport', 'setPurchaseInfo', 'dismissInvoiceAlert', 'requestTripChange', 'setSavingsExclusion', 'uploadCostEvidence', 'registerInvoices', 'linkAviaturInvoices', 'omitAviaturInvoice'].includes(action);
   const lock = LockService.getScriptLock();
 
   let currentUserEmail = '';
@@ -633,7 +633,7 @@ function dispatch(action, payload) {
     }
 
     // SECURITY: Admin-only actions require analyst role
-    const adminOnlyActions = ['updateAdminPin', 'anularSolicitud', 'generateReport', 'createReportTemplate', 'closeRequest', 'deleteDriveFile', 'uploadOptionImage', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'getMetrics', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'revertToSelectionStage', 'getPassengerBirthdates', 'getPurchaseStats', 'setPurchaseInfo', 'getInvoiceReview', 'getPolicyHeldRequests', 'dismissInvoiceAlert', 'getChangeControl', 'setSavingsExclusion', 'uploadCostEvidence', 'getInvoiceRegister', 'getInvoicePdf', 'registerInvoices'];
+    const adminOnlyActions = ['updateAdminPin', 'anularSolicitud', 'generateReport', 'createReportTemplate', 'closeRequest', 'deleteDriveFile', 'uploadOptionImage', 'registerReservation', 'saveReservationDraft', 'amendReservation', 'getMetrics', 'processChangeDecision', 'skipSelectionStage', 'skipApprovalStage', 'revertToSelectionStage', 'getPassengerBirthdates', 'getPurchaseStats', 'setPurchaseInfo', 'getInvoiceReview', 'getPolicyHeldRequests', 'dismissInvoiceAlert', 'getChangeControl', 'setSavingsExclusion', 'uploadCostEvidence', 'getInvoiceRegister', 'getInvoicePdf', 'registerInvoices', 'getAviaturInbox', 'getAviaturInvoicePdf', 'linkAviaturInvoices', 'omitAviaturInvoice'];
     if (adminOnlyActions.includes(action) && !isUserAnalyst(currentUserEmail)) {
       return { success: false, error: 'Esta acción requiere permisos de administrador.' };
     }
@@ -726,6 +726,10 @@ function dispatch(action, payload) {
       case 'getInvoiceRegister': result = getInvoiceRegister(payload.requestId); break;
       case 'getInvoicePdf': result = getInvoicePdf(payload.requestId, payload.fileId); break;
       case 'registerInvoices': result = registerInvoices(payload.requestId, payload.invoices, currentUserEmail); break;
+      case 'getAviaturInbox': result = getAviaturInbox(payload.refresh); break;
+      case 'getAviaturInvoicePdf': result = getAviaturInvoicePdf(payload.fileId); break;
+      case 'linkAviaturInvoices': result = linkAviaturInvoices(payload.requestId, payload.invoices, currentUserEmail); break;
+      case 'omitAviaturInvoice': result = omitAviaturInvoice(payload.fileId, payload.reason, currentUserEmail); break;
       // SECURITY: Server-side analyst check
       case 'checkIsAnalyst': result = isUserAnalyst(currentUserEmail); break;
       case 'getMyRequests': result = getRequestsByEmail(currentUserEmail); break;
@@ -5097,7 +5101,9 @@ function getInvoiceRegister(requestId) {
     reason: canRegister ? '' : 'Las facturas se registran con la solicitud en APROBADO o RESERVADO (estado actual: ' + status + ').',
     freeSlots: slots.filter(function(s) { return !s.filled; }).length,
     slots: slots,
-    files: files
+    files: files,
+    // #A144: la app ofrece «Tomar de la carpeta de Aviatur» solo si el servidor ya la tiene.
+    folderInbox: true
   };
 }
 
@@ -5128,7 +5134,10 @@ function _invoiceReadSnapshot_(r) {
  * invoices: [{ fileId, number, date, value, iva, taxes, fee, feeIva, total, read }]. Cada una va al siguiente espacio
  * libre (1 a 6). Nada se sobrescribe: corregir una factura ya escrita se hace en la hoja, como siempre.
  */
-function registerInvoices(requestId, invoices, actorEmail) {
+function registerInvoices(requestId, invoices, actorEmail, opts) {
+  // #A144: opts.dryRun valida sin escribir nada; opts.sources = { <fileId del soporte>: { folderFileId, via, detail } } deja en la
+  // constancia de qué factura de la carpeta de Aviatur salió cada PDF.
+  opts = opts || {};
   if (!Array.isArray(invoices) || invoices.length === 0) throw new Error('No hay facturas para registrar.');
   if (invoices.length > 6) throw new Error('Se pueden registrar hasta 6 facturas por solicitud.');
   var ctx = _invoiceRowContext_(requestId);
@@ -5180,6 +5189,7 @@ function registerInvoices(requestId, invoices, actorEmail) {
   if (free.length < clean.length) {
     throw new Error('Quedan ' + free.length + ' espacios de factura libres en la solicitud y se quieren registrar ' + clean.length + '.');
   }
+  if (opts.dryRun) return { ok: true, slots: free.slice(0, clean.length).map(function(x) { return x.n; }) };
 
   var readings = _invoiceReadingsOf_(ctx.row, ctx.headerMap);
   var at = new Date().toISOString();
@@ -5210,8 +5220,11 @@ function registerInvoices(requestId, invoices, actorEmail) {
     var edited = !!c.read && ['number', 'date', 'value', 'iva', 'taxes', 'fee', 'feeIva', 'total'].some(function(k) {
       return c.read[k] !== undefined && String(k === 'number' ? _invoiceNumberKey_(c.read[k]) : c.read[k]) !== String(k === 'number' ? _invoiceNumberKey_(v[k]) : v[k]);
     });
-    readings.push({ n: slot.n, number: v.number, fileId: c.fileId || '', fileName: file ? String(file.name || '') : '', by: by, at: at,
-      read: c.read, saved: { date: v.date, value: v.value, iva: v.iva, taxes: v.taxes, fee: v.fee, feeIva: v.feeIva, total: v.total }, edited: edited });
+    var entry = { n: slot.n, number: v.number, fileId: c.fileId || '', fileName: file ? String(file.name || '') : '', by: by, at: at,
+      read: c.read, saved: { date: v.date, value: v.value, iva: v.iva, taxes: v.taxes, fee: v.fee, feeIva: v.feeIva, total: v.total }, edited: edited };
+    var src = opts.sources && c.fileId ? opts.sources[c.fileId] : null;
+    if (src) { entry.source = 'carpeta'; entry.folderFileId = src.folderFileId; entry.match = { via: src.via, detail: src.detail }; }
+    readings.push(entry);
     done.push({ n: slot.n, number: v.number, total: v.total });
   });
   var rcol = _ensureRequestColumn_(INVOICE_READINGS_HEADER,
@@ -5220,6 +5233,280 @@ function registerInvoices(requestId, invoices, actorEmail) {
   SpreadsheetApp.flush();
   _recordEvent_(requestId, 'invoicesRegisteredBy', { email: by });
   return { registered: done, register: getInvoiceRegister(requestId) };
+}
+
+// =====================================================================================================================
+// #A144 — Facturas de la carpeta de Aviatur: la plataforma las toma de ahí y propone su solicitud (etapa 2 de #A143)
+// ---------------------------------------------------------------------------------------------------------------------
+// Laura recibe los PDF en una carpeta de Drive (2026 / AVIATUR S.A.S / mes / empresa / día). La app lista las que no están
+// registradas, las lee en el navegador (mismo lector de #A143) y propone la solicitud (utils/invoiceMatch.ts). El área de
+// compras confirma: «Asociar y registrar» copia el PDF a la carpeta de la solicitud, lo agrega a sus soportes y registra las
+// cifras con las mismas validaciones de registerInvoices. La carpeta de Aviatur no se toca: no se mueve ni se borra nada.
+// Sin internet ni permisos nuevos: DriveApp ya se usa para las carpetas de las solicitudes. Medición: plan-lectura-facturas.md §9.
+// =====================================================================================================================
+var AVIATUR_FOLDER_DEFAULT = '1zJifr2CcCpmf4uVCaP5Yb3YfupahJ-HI';   // «Facturas Aviatur», compartida por Laura (11-dic)
+var AVIATUR_FROM_DEFAULT = '2026-12-01';                             // antes de esto Laura ya las registró a mano
+var AVIATUR_OMITTED_SHEET = 'FACTURAS CARPETA OMITIDAS';
+var AVIATUR_LIST_CACHE_KEY = 'aviaturInbox:list:v1';
+var AVIATUR_LIST_CACHE_SECONDS = 600;
+var AVIATUR_MAX_FILES = 150;
+
+function _aviaturFolderId_() { return String(getConfig_('AVIATUR_INVOICES_FOLDER_ID', AVIATUR_FOLDER_DEFAULT) || '').trim(); }
+function _aviaturFrom_() {
+  var v = String(getConfig_('AVIATUR_INVOICES_FROM', AVIATUR_FROM_DEFAULT) || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : AVIATUR_FROM_DEFAULT;
+}
+
+/**
+ * Los PDF de la carpeta (y sus subcarpetas) modificados desde la fecha de inicio. Las subcarpetas se buscan de a 40 padres
+ * por consulta (son unas 400), así que tarda segundos y no minutos. Se guarda 10 minutos en la caché.
+ */
+function _aviaturListFiles_(refresh) {
+  var cache = CacheService.getScriptCache();
+  if (!refresh) {
+    var hit = cache.get(AVIATUR_LIST_CACHE_KEY);
+    if (hit) { try { return JSON.parse(hit); } catch (e) { /* se vuelve a listar */ } }
+  }
+  var root = _aviaturFolderId_();
+  var rootFolder = _driveRetry_(function() { return DriveApp.getFolderById(root); }, 'getFolderById-aviatur');
+  var folders = [root];
+  var names = {};
+  names[root] = rootFolder.getName();
+  var pending = [root];
+  while (pending.length) {
+    var batch = pending.splice(0, 40);
+    var q = '(' + batch.map(function(id) { return "'" + id + "' in parents"; }).join(' or ') + ') and trashed = false';
+    var it = _driveRetry_(function() { return DriveApp.searchFolders(q); }, 'searchFolders-aviatur');
+    while (it.hasNext()) {
+      var f = it.next();
+      var id = f.getId();
+      if (names[id] !== undefined) continue;
+      names[id] = f.getName();
+      folders.push(id);
+      pending.push(id);
+    }
+  }
+  var from = _aviaturFrom_();
+  var files = [];
+  for (var i = 0; i < folders.length && files.length < AVIATUR_MAX_FILES; i += 40) {
+    var parents = folders.slice(i, i + 40);
+    var fq = '(' + parents.map(function(id) { return "'" + id + "' in parents"; }).join(' or ') + ") and trashed = false and mimeType = 'application/pdf'" +
+      " and modifiedDate >= '" + from + "T00:00:00'";
+    var fit = _driveRetry_(function() { return DriveApp.searchFiles(fq); }, 'searchFiles-aviatur');
+    while (fit.hasNext() && files.length < AVIATUR_MAX_FILES) {
+      var file = fit.next();
+      files.push({ id: file.getId(), name: String(file.getName() || ''), url: 'https://drive.google.com/file/d/' + file.getId() + '/view',
+        created: file.getDateCreated() ? file.getDateCreated().toISOString() : '', size: file.getSize() });
+    }
+  }
+  // Dónde está cada una (empresa y día), para mostrarla: dos carpetas hacia arriba.
+  files.forEach(function(x) {
+    try {
+      var p1 = DriveApp.getFileById(x.id).getParents();
+      if (!p1.hasNext()) return;
+      var day = p1.next();
+      var p2 = day.getParents();
+      x.place = (p2.hasNext() ? p2.next().getName() + ' · ' : '') + day.getName();
+    } catch (e) { x.place = ''; }
+  });
+  files.sort(function(a, b) { return String(b.created).localeCompare(String(a.created)); });
+  var out = { folderUrl: rootFolder.getUrl(), folderName: names[root], from: from, files: files, listedAt: new Date().toISOString() };
+  try { cache.put(AVIATUR_LIST_CACHE_KEY, JSON.stringify(out), AVIATUR_LIST_CACHE_SECONDS); } catch (e) { /* sin caché */ }
+  return out;
+}
+
+/** Números de factura registrados en cualquier solicitud: { clave: requestId } (la misma clave de las repetidas de #A143). */
+function _aviaturRegisteredKeys_(sheet, headerMap) {
+  var out = {};
+  var lastRow = sheet.getLastRow();
+  var idCol = headerMap['ID RESPUESTA'];
+  if (lastRow < 2 || idCol === undefined) return out;
+  var ids = sheet.getRange(2, idCol + 1, lastRow - 1, 1).getValues();
+  for (var n = 1; n <= 6; n++) {
+    var col = headerMap[_invoiceSlotColumns_(n).number];
+    if (col === undefined) continue;
+    var vals = sheet.getRange(2, col + 1, lastRow - 1, 1).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      var k = _invoiceNumberKey_(vals[i][0]);
+      if (k && !out[k]) out[k] = String(ids[i][0] || '').trim();
+    }
+  }
+  return out;
+}
+
+/** Archivos de la carpeta ya asociados a una solicitud (por la constancia): { folderFileId: requestId }. */
+function _aviaturLinkedFiles_(sheet, headerMap) {
+  var out = {};
+  var lastRow = sheet.getLastRow();
+  var col = headerMap[INVOICE_READINGS_HEADER];
+  var idCol = headerMap['ID RESPUESTA'];
+  if (lastRow < 2 || col === undefined || idCol === undefined) return out;
+  var vals = sheet.getRange(2, col + 1, lastRow - 1, 1).getValues();
+  var ids = sheet.getRange(2, idCol + 1, lastRow - 1, 1).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    if (!vals[i][0]) continue;
+    try {
+      (JSON.parse(vals[i][0]) || []).forEach(function(r) { if (r && r.folderFileId) out[r.folderFileId] = String(ids[i][0] || '').trim(); });
+    } catch (e) { /* constancia ilegible: se ignora */ }
+  }
+  return out;
+}
+
+/** Las que el área de compras ocultó porque no son de ninguna solicitud: { fileId: true }. */
+function _aviaturOmitted_() {
+  var out = {};
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(AVIATUR_OMITTED_SHEET);
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues().forEach(function(r) { if (r[0]) out[String(r[0]).trim()] = true; });
+  return out;
+}
+
+function _aviaturHeaders_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_REQUESTS);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var headerMap = {};
+  headers.forEach(function(h, k) { var nm = String(h == null ? '' : h).trim(); if (nm && headerMap[nm] === undefined) headerMap[nm] = k; });
+  return { sheet: sheet, headerMap: headerMap };
+}
+
+/**
+ * Las facturas de la carpeta que faltan por registrar (solo administradores). Quita las ya asociadas, las ocultadas y las que
+ * se llaman como una factura ya registrada. `registered` va completo: la app también descarta las que, leídas, resultan
+ * tener un número ya registrado (el nombre del archivo no siempre es el número).
+ */
+function getAviaturInbox(refresh) {
+  var list;
+  try {
+    list = _aviaturListFiles_(!!refresh);
+  } catch (e) {
+    return { enabled: false, reason: 'No se pudo abrir la carpeta de facturas de Aviatur (' + String(e && e.message || e) +
+      '). Debe estar compartida con la cuenta con la que corre la plataforma.', folderUrl: '', from: _aviaturFrom_(), files: [], registered: {}, omitted: 0 };
+  }
+  var hm = _aviaturHeaders_();
+  var registered = _aviaturRegisteredKeys_(hm.sheet, hm.headerMap);
+  var linked = _aviaturLinkedFiles_(hm.sheet, hm.headerMap);
+  var omitted = _aviaturOmitted_();
+  var files = list.files.filter(function(f) {
+    if (linked[f.id] || omitted[f.id]) return false;
+    var key = _invoiceNumberKey_(String(f.name || '').replace(/\.pdf$/i, ''));
+    return !(key && registered[key]);
+  });
+  return { enabled: true, folderUrl: list.folderUrl, folderName: list.folderName, from: list.from, listedAt: list.listedAt,
+    files: files, registered: registered, omitted: Object.keys(omitted).length };
+}
+
+/** Un PDF de la carpeta: que exista, que esté dentro de la carpeta (hasta 8 niveles) y que sea PDF. */
+function _aviaturFileOf_(fileId) {
+  var id = String(fileId || '').trim();
+  if (!id) throw new Error('Falta la factura de la carpeta.');
+  var file = _driveRetry_(function() { return DriveApp.getFileById(id); }, 'getFileById-aviatur');
+  var root = _aviaturFolderId_();
+  var inside = false;
+  var level = [file.getParents()];
+  for (var depth = 0; depth < 8 && !inside && level.length; depth++) {
+    var next = [];
+    level.forEach(function(it) {
+      while (it.hasNext()) {
+        var p = it.next();
+        if (p.getId() === root) { inside = true; return; }
+        next.push(p.getParents());
+      }
+    });
+    level = next;
+  }
+  if (!inside) throw new Error('«' + file.getName() + '» no está en la carpeta de facturas de Aviatur.');
+  if (String(file.getMimeType()) !== 'application/pdf') throw new Error('«' + file.getName() + '» no es un PDF.');
+  return file;
+}
+
+/** El PDF de una factura de la carpeta, para leerlo en el navegador (solo administradores). */
+function getAviaturInvoicePdf(fileId) {
+  var file = _aviaturFileOf_(fileId);
+  var bytes = file.getBlob().getBytes();
+  if (bytes.length > INVOICE_PDF_MAX_BYTES) throw new Error('«' + file.getName() + '» pesa demasiado para leerlo.');
+  return { fileId: file.getId(), name: String(file.getName() || ''), data: Utilities.base64Encode(bytes) };
+}
+
+/**
+ * Asocia facturas de la carpeta a una solicitud y las registra (solo administradores; bajo el candado de dispatch).
+ * invoices: [{ folderFileId, number, date, value, iva, taxes, fee, feeIva, total, read, match: { via, detail } }].
+ * Primero valida todo sin escribir (registerInvoices con dryRun); después copia cada PDF a la carpeta de la solicitud
+ * (con el número de la factura como nombre), lo agrega a SOPORTES (JSON) y registra. La carpeta de Aviatur no se toca.
+ */
+function linkAviaturInvoices(requestId, invoices, actorEmail) {
+  if (!Array.isArray(invoices) || invoices.length === 0) throw new Error('No hay facturas para asociar.');
+  var hm = _aviaturHeaders_();
+  var linked = _aviaturLinkedFiles_(hm.sheet, hm.headerMap);
+  var seen = {};
+  var files = invoices.map(function(inv) {
+    var id = String((inv && inv.folderFileId) || '').trim();
+    if (seen[id]) throw new Error('La misma factura de la carpeta viene dos veces.');
+    seen[id] = true;
+    var file = _aviaturFileOf_(id);
+    if (linked[id]) throw new Error('«' + file.getName() + '» ya se asoció a ' + linked[id] + '.');
+    return file;
+  });
+  var asRegister = function(fileIdFor) {
+    return invoices.map(function(inv, k) {
+      var o = {};
+      ['number', 'date', 'value', 'iva', 'taxes', 'fee', 'feeIva', 'total', 'read'].forEach(function(key) { o[key] = inv[key]; });
+      o.fileId = fileIdFor(k);
+      return o;
+    });
+  };
+  // Todas las validaciones de #A143 (estado, números, repetidas, sumas, espacios libres) antes de copiar nada.
+  registerInvoices(requestId, asRegister(function() { return ''; }), actorEmail, { dryRun: true });
+
+  var ctx = _invoiceRowContext_(requestId);
+  var supportIdx = ctx.headerMap['SOPORTES (JSON)'];
+  if (supportIdx === undefined) throw new Error('No se encontró la columna SOPORTES (JSON).');
+  var raw = ctx.row[supportIdx];
+  var support;
+  try { support = raw ? JSON.parse(raw) : null; } catch (e) { support = null; }
+  support = support || { folderId: null, folderUrl: null, files: [] };
+  support.files = support.files || [];
+  var folder = null;
+  if (support.folderId) {
+    try { folder = _driveRetry_(function() { return DriveApp.getFolderById(support.folderId); }, 'getFolderById-link'); } catch (e) { folder = null; }
+  }
+  if (!folder) {
+    folder = getOrCreateRequestFolder_(requestId, ctx.rowNumber, ctx.sheet);
+    support.folderId = folder.getId();
+    support.folderUrl = folder.getUrl();
+  }
+  var sources = {};
+  var newIds = files.map(function(file, k) {
+    var inv = invoices[k];
+    var name = String(_normalizeInvoiceNumber_(inv.number) || file.getName()).replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+    var copy = _driveRetry_(function() { return file.makeCopy(name, folder); }, 'makeCopy-link');
+    support.files.push({ id: copy.getId(), name: copy.getName(), url: copy.getUrl(), mimeType: 'application/pdf', date: new Date().toISOString(),
+      fromFolder: file.getId() });
+    var m = inv.match || {};
+    sources[copy.getId()] = { folderFileId: file.getId(), via: String(m.via || 'manual').slice(0, 20), detail: String(m.detail || '').slice(0, 120) };
+    return copy.getId();
+  });
+  ctx.sheet.getRange(ctx.rowNumber, supportIdx + 1).setValue(JSON.stringify(support));
+  SpreadsheetApp.flush();
+  var res = registerInvoices(requestId, asRegister(function(k) { return newIds[k]; }), actorEmail, { sources: sources });
+  _recordEvent_(requestId, 'invoicesLinkedBy', { email: String(actorEmail || '').toLowerCase().trim() });
+  return res;
+}
+
+/** Oculta de la bandeja una factura de la carpeta que no es de ninguna solicitud (con su motivo). No borra nada. */
+function omitAviaturInvoice(fileId, reason, actorEmail) {
+  var why = String(reason || '').replace(/\s+/g, ' ').trim();
+  if (why.length < 5) throw new Error('Escriba por qué esta factura no es de ninguna solicitud (5 caracteres o más).');
+  var file = _aviaturFileOf_(fileId);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(AVIATUR_OMITTED_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(AVIATUR_OMITTED_SHEET);
+    sh.appendRow(['FECHA', 'ARCHIVO', 'NOMBRE', 'QUIÉN', 'MOTIVO']);
+    sh.setFrozenRows(1);
+    try { sh.hideSheet(); } catch (e) { /* la hoja queda visible */ }
+  }
+  sh.appendRow([new Date(), file.getId(), safeSheetValue_(file.getName()), String(actorEmail || '').toLowerCase().trim(), safeSheetValue_(why.slice(0, 300))]);
+  return { ok: true, fileId: file.getId() };
 }
 
 /**
@@ -24869,6 +25156,7 @@ var MED_TASKS = [
   { id: 'registrar_reserva', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Registrar la reserva' },
   // #A143: leer y registrar las facturas con «Validar valores». Antes se escribían a mano en la hoja (sin minutos medidos).
   { id: 'registrar_facturas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Validar y registrar las facturas' },
+  { id: 'asociar_facturas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Asociar y registrar facturas de la carpeta de Aviatur' },
   { id: 'revisar_cambio', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Revisar un cambio de viaje' },
   { id: 'preaprobacion', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Ver lo que espera la preaprobación' },
   { id: 'metricas', rol: 'ADMINISTRADOR', admin: true, tipo: 'tiempo', donde: 'app', name: 'Métricas' },

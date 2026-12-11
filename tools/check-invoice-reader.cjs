@@ -162,6 +162,36 @@ function loadGs() {
     f2: { type: 'application/pdf', bytes: [37, 80, 68, 70, 1, 2, 3] },
     k2: { type: 'image/jpeg', bytes: [1, 2, 3] },
   };
+  // #A144: una carpeta de Aviatur simulada (carpetas, archivos, búsquedas «'id' in parents», copias).
+  const AV = '1zJifr2CcCpmf4uVCaP5Yb3YfupahJ-HI';
+  const folders = { [AV]: { name: 'Facturas Aviatur', parent: null }, y26: { name: '2026', parent: AV }, avs: { name: 'AVIATUR S.A.S', parent: 'y26' },
+    dic: { name: '5.DICIEMBRE', parent: 'avs' }, cum: { name: 'CUMMINS', parent: 'dic' }, d0312: { name: '3/12/2026', parent: 'cum' },
+    otra: { name: 'Otra carpeta', parent: null }, fold: { name: 'SOL-4', parent: null } };
+  const pdf = [37, 80, 68, 70, 9, 9];
+  const dfiles = {
+    af1: { name: '245161998.pdf', parent: 'd0312', type: 'application/pdf', bytes: pdf, modified: '2026-12-03', created: '2026-12-03T15:00:00Z' },
+    af2: { name: '245000999.pdf', parent: 'd0312', type: 'application/pdf', bytes: pdf, modified: '2026-12-03', created: '2026-12-03T15:01:00Z' },
+    af3: { name: 'factura-rara.pdf', parent: 'cum', type: 'application/pdf', bytes: pdf, modified: '2026-12-05', created: '2026-12-05T10:00:00Z' },
+    af4: { name: '164000001.pdf', parent: 'd0312', type: 'application/pdf', bytes: pdf, modified: '2026-11-20', created: '2026-11-20T10:00:00Z' },
+    af5: { name: 'foto.jpg', parent: 'd0312', type: 'image/jpeg', bytes: [1], modified: '2026-12-03', created: '2026-12-03T10:00:00Z' },
+    of1: { name: '245999999.pdf', parent: 'otra', type: 'application/pdf', bytes: pdf, modified: '2026-12-03', created: '2026-12-03T10:00:00Z' },
+  };
+  const iter = (arr) => { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; };
+  const folderObj = (id) => {
+    const f = folders[id];
+    if (!f) throw new Error('No existe la carpeta ' + id);
+    return { getId: () => id, getName: () => f.name, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+      getParents: () => iter(f.parent ? [folderObj(f.parent)] : []), createFile: () => { throw new Error('no se usa'); } };
+  };
+  const fileObj = (id) => {
+    const f = dfiles[id];
+    return { getId: () => id, getName: () => f.name, getMimeType: () => f.type, getUrl: () => 'https://drive.google.com/file/d/' + id + '/view',
+      getSize: () => f.bytes.length, getDateCreated: () => new Date(f.created), getParents: () => iter(f.parent ? [folderObj(f.parent)] : []),
+      getBlob: () => ({ getContentType: () => f.type, getBytes: () => f.bytes.slice() }),
+      makeCopy: (name, folder) => { const nid = 'copia-' + id; dfiles[nid] = { ...f, name, parent: folder.getId() }; return fileObj(nid); } };
+  };
+  const parentsOf = (q) => Array.from(q.matchAll(/'([^']+)' in parents/g)).map((m) => m[1]);
+  const extraSheets = {};
   const ctx = {
     console: { log() {}, warn() {}, error() {}, info() {} }, Logger: { log() {} },
     Utilities: { formatDate, base64Encode: (b) => Buffer.from(b.map((x) => x & 255)).toString('base64'), sleep() {} },
@@ -169,12 +199,28 @@ function loadGs() {
     CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {}, hasLock: () => true }) },
     Session: { getActiveUser: () => ({ getEmail: () => 'compras@p.co' }), getEffectiveUser: () => ({ getEmail: () => 'compras@p.co' }) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: (n) => (n === 'Nueva Base Solicitudes' ? sheet : null) }), flush() {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({
+      getSheetByName: (n) => (n === 'Nueva Base Solicitudes' ? sheet : (extraSheets[n] || null)),
+      insertSheet: (n) => {
+        const rows = [];
+        extraSheets[n] = { rows, appendRow: (r) => rows.push(r), getLastRow: () => rows.length, setFrozenRows() {}, hideSheet() {},
+          getRange: (r, c, nr, nc) => ({ getValues: () => rows.slice(r - 1, r - 1 + nr).map((x) => x.slice(c - 1, c - 1 + (nc || 1))) }) };
+        return extraSheets[n];
+      } }), flush() {} },
     DriveApp: {
       getFileById: (id) => {
+        if (dfiles[id]) return fileObj(id);
         const f = driveFiles[id];
         if (!f) throw new Error('No existe ' + id);
         return { getBlob: () => ({ getContentType: () => f.type, getBytes: () => f.bytes.slice() }) };
+      },
+      getFolderById: (id) => folderObj(id),
+      searchFolders: (q) => { const ps = parentsOf(q); return iter(Object.keys(folders).filter((id) => ps.includes(folders[id].parent)).map(folderObj)); },
+      searchFiles: (q) => {
+        const ps = parentsOf(q);
+        const from = (/modifiedDate >= '(\d{4}-\d{2}-\d{2})/.exec(q) || [])[1] || '';
+        const pdfOnly = /mimeType = 'application\/pdf'/.test(q);
+        return iter(Object.keys(dfiles).filter((id) => ps.includes(dfiles[id].parent) && (!pdfOnly || dfiles[id].type === 'application/pdf') && dfiles[id].modified >= from).map(fileObj));
       },
     },
   };
@@ -183,7 +229,7 @@ function loadGs() {
   vm.createContext(ctx);
   new vm.Script(read('server/Code.gs'), { filename: 'Code.gs' }).runInContext(ctx);
   ctx._invoiceTodayIso_ = () => '2026-12-09';
-  return { ctx, table, notes };
+  return { ctx, table, notes, dfiles, folders, extraSheets };
 }
 
 async function main() {
@@ -191,7 +237,7 @@ async function main() {
   const reader = loadTs('utils/invoiceReader.ts');
   let env;
   try { env = loadGs(); } catch (e) { console.error('✗ No se pudo cargar server/Code.gs para la lectura de facturas:\n  ' + e.message); process.exit(1); }
-  const { ctx, table, notes } = env;
+  const { ctx, table, notes, dfiles, extraSheets } = env;
 
   // 1. Regla gemela ----------------------------------------------------------------------------------------------------
   const PESOS = [null, undefined, '', 0, 12.6, -1, NaN, Infinity, '1234567', '1.234.567', '1.234.567,00', '1.234.567,5', '889.51', '889.518', '1,234,567',
@@ -328,7 +374,7 @@ async function main() {
   const gs = read('server/Code.gs');
   const adminList = /const adminOnlyActions = \[([^\]]*)\]/.exec(gs)[1];
   ['getInvoiceRegister', 'getInvoicePdf', 'registerInvoices'].forEach((a) => ok(adminList.indexOf("'" + a + "'") > -1, a + ' es solo para administradores'));
-  ok(/'registerInvoices'\]\.includes\(action\)/.test(gs), 'registrar facturas corre bajo el candado (escritura)');
+  ok(/'registerInvoices'[^\]]*\]\.includes\(action\)/.test(gs), 'registrar facturas corre bajo el candado (escritura)');
   ok(/case 'registerInvoices': result = registerInvoices\(payload\.requestId, payload\.invoices, currentUserEmail\)/.test(gs), 'quién registra sale de la sesión, no del navegador');
   ok(ctx.MED_TASKS_BY_ID.registrar_facturas && ctx.MED_TASKS_BY_ID.registrar_facturas.admin === true, 'la medición tiene la tarea registrar_facturas (administrador)');
 
@@ -336,18 +382,113 @@ async function main() {
   const modal = read('components/InvoiceValidationModal.tsx');
   const support = read('components/SupportUploadModal.tsx');
   ok(/useWorkTask\('registrar_facturas'/.test(modal), '«Validar valores» mide su tiempo');
-  ok(/normalizeInvoice\(/.test(modal) && /readInvoicePdf\(/.test(modal) && /<DateInput/.test(modal), 'la ventana usa el lector, la regla gemela y DateInput');
+  ok(/normalizeInvoice\(/.test(modal) && /readInvoicePdf\(/.test(modal) && /<DateInput/.test(read('components/InvoiceFieldsEditor.tsx')), 'la ventana usa el lector, la regla gemela y DateInput');
   ok(!/type="number"/.test(modal) && !/type="date"/.test(modal), 'sin campos type="number" (#A79) ni type="date" (#A105)');
   ok(/gasService\.getInvoiceRegister/.test(support) && /<InvoiceValidationModal/.test(support) && /data-validate-invoices/.test(support), 'Soportes ofrece «Validar valores»');
   ok(/catch\(\(e\) => \{ console\.warn\('getInvoiceRegister/.test(support), 'con un servidor anterior, Soportes sigue como antes (sin el botón)');
   ok(!/import\(/.test(modal + read('utils/pdfText.ts') + read('utils/invoiceReader.ts')), 'sin cargas bajo demanda (#A96)');
+
+  // 5. #A144: la carpeta de Aviatur ---------------------------------------------------------------------------------------
+  const mt = loadTs('utils/invoiceMatch.ts');
+  eq('códigos de «No RESERVA»: PNR, localizador y voucher; no las palabras', [mt.reservationTokens('HKP319 - TWEZXJ'), mt.reservationTokens('JP48W5 JP48VP 32203898'),
+    mt.reservationTokens('dominique cartagena'), mt.reservationTokens('JSR5QJ Y LA0353548UKVE')],
+    [['HKP319', 'TWEZXJ'], ['JP48W5', 'JP48VP', '32203898'], [], ['JSR5QJ', 'LA0353548UKVE']]);
+  const TKT = 'Linea No.\nE- Ticket : 3959627951 Aerolínea: AV AVIANCA -Reserva: JMMHN6 Iata: 76503140 Pasajero(s) : MAURICIO  PINZON GONZALEZ  CC. 11439463 - (ADT) F: 20627829';
+  const NDC = 'E- Ticket : 2202260645 Aerolínea: LAN COLOMBIA (4C) NDC-Reserva: LA0356823 RYTI Iata : 76550762 Pasajero(s) : ELIANA ANDREA RICAURTE ROA CC . 1143455628 - (ADT)';
+  const HOT = 'HN    Entrada: 17/ 11 /2026, Salida: 19/ 11 /2026, Noches: 2, Pasajeros: 1 Tipo Habitación : Corporativa RESERVA Voucher : 32203898 Solicitud: 20396849 Pasajero(s): JUAN SEBASTIAN MALAGON MUNOZ - (CC) 1136879655 MEDELLIN';
+  const HOT0 = 'HN    Entrada: 18/ 11 /2026, Salida: 20/ 11 /2026, Noches: 2 Reserva Front - Producto: Hotel Voucher : 0 Solicitud: 20409898 Pasajero(s): MAURICIO PINZON GONZALEZ - (CC) 11439463 IBAGUE';
+  const BAD = 'E- Ticket : 2302449119 Aerolínea: LAN COLOMBIA (4C) NDC-Reserva: 15486E Pasajero(s) : ALVARO LOPEZ CC .564654654654 - (ADT)';
+  eq('lo que trae un tiquete', mt.extractInvoiceRefs(TKT), { codes: ['JMMHN6'], cedulas: ['11439463'], passengers: ['MAURICIO PINZON GONZALEZ'], stayFrom: null, stayTo: null });
+  eq('LATAM NDC partido en dos y «CC . 1143455628»', [mt.extractInvoiceRefs(NDC).codes.includes('LA0356823RYTI'), mt.extractInvoiceRefs(NDC).cedulas], [true, ['1143455628']]);
+  eq('lo que trae un hotel', [mt.extractInvoiceRefs(HOT).codes, mt.extractInvoiceRefs(HOT).cedulas, mt.extractInvoiceRefs(HOT).stayFrom, mt.extractInvoiceRefs(HOT).stayTo],
+    [['32203898'], ['1136879655'], '2026-11-17', '2026-11-19']);
+  eq('una cédula de relleno de Aviatur no cuenta', mt.extractInvoiceRefs(BAD).cedulas, []);
+  const R = (id, status, res, ceds, dep, ret, buy) => ({ requestId: id, status, reservationNumber: res, cedulas: ceds, departureDate: dep, returnDate: ret, purchaseDate: buy });
+  const REQS = [
+    R('SOL-736', 'RESERVADO', 'JMMHN6 10075238', ['11439463'], '2026-11-18', '2026-11-20', '2026-11-10'),
+    R('SOL-755', 'RESERVADO', 'JP48W5 JP48VP 32203898', ['1136879655'], '2026-11-17', '2026-11-19', '2026-11-05'),
+    R('SOL-794', 'RESERVADO', '32207924', ['11439463'], '2026-12-02', '2026-12-04', '2026-11-25'),
+    R('SOL-435', 'PROCESADO', '10058457  LA0356823RYTI', ['1143455628'], '2026-08-25', '2026-08-29', '2026-08-10'),
+    R('SOL-900', 'ANULADO', 'JMMHN6', ['11439463'], '2026-11-18', '2026-11-20', ''),
+  ];
+  const m1 = mt.matchInvoice(mt.extractInvoiceRefs(TKT), '2026-11-12', REQS);
+  eq('tiquete: misma reserva (la anulada no cuenta)', [m1.via, m1.candidates, m1.detail], ['reserva', ['SOL-736'], 'Misma reserva JMMHN6']);
+  eq('LATAM NDC: misma reserva, también en una PROCESADO', mt.matchInvoice(mt.extractInvoiceRefs(NDC), '2026-08-20', REQS).candidates, ['SOL-435']);
+  eq('hotel: el voucher está en «No RESERVA»', mt.matchInvoice(mt.extractInvoiceRefs(HOT), '2026-12-01', REQS).candidates, ['SOL-755']);
+  const m4 = mt.matchInvoice(mt.extractInvoiceRefs(HOT0), '2026-12-03', REQS);
+  eq('hotel sin voucher: misma cédula y la estadía cae en el viaje (no el viaje de diciembre)', [m4.via, m4.candidates, m4.detail], ['cedula', ['SOL-736'], 'Misma cédula 11439463 y fechas']);
+  const twin = [R('A', 'RESERVADO', '', ['11439463'], '2026-11-18', '2026-11-20', ''), R('B', 'RESERVADO', '', ['11439463'], '2026-11-18', '2026-11-19', '')];
+  eq('dos viajes con las mismas fechas: propone las dos y Laura elige', mt.matchInvoice(mt.extractInvoiceRefs(HOT0), null, twin).candidates, ['A', 'B']);
+  const TKT2 = 'E- Ticket : 1 Aerolínea: AV AVIANCA -Reserva: ZZZZZ9 Pasajero(s) : X CC. 11439463 - (ADT)';
+  eq('tiquete sin reserva conocida: la cédula y la compra cerca de la factura', mt.matchInvoice(mt.extractInvoiceRefs(TKT2), '2026-11-28', REQS).candidates, ['SOL-794']);
+  eq('sin reserva, sin cédula conocida: ninguna', mt.matchInvoice(mt.extractInvoiceRefs(BAD), '2026-09-20', REQS).via, 'ninguna');
+
+  ctx.getConfig_ = (k, d) => d;
+  let ib = ctx.getAviaturInbox();
+  eq('bandeja: solo los PDF desde el 1-dic que no están registrados (por nombre)', [ib.enabled, ib.files.map((f) => f.id), ib.registered['245000999']], [true, ['af3', 'af1'], 'SOL-2']);
+  eq('bandeja: dónde está cada una (empresa y día) y su enlace', [ib.files[1].place, /\/file\/d\/af1\/view$/.test(ib.files[1].url)], ['CUMMINS · 3/12/2026', true]);
+  const apdf = ctx.getAviaturInvoicePdf('af1');
+  eq('leer un PDF de la carpeta', Buffer.from(apdf.data, 'base64').slice(0, 4).toString(), '%PDF');
+  ok(/no está en la carpeta de facturas de Aviatur/.test(throws(() => ctx.getAviaturInvoicePdf('of1'))), 'no se lee un PDF de fuera de la carpeta');
+  ok(/no es un PDF/.test(throws(() => ctx.getAviaturInvoicePdf('af5'))), 'de la carpeta, solo PDF');
+
+  const linkInv = { folderFileId: 'af1', number: '245161998', date: '2026-12-03', value: '1.020.000', iva: '193.800', taxes: 0, fee: 0, feeIva: 0, total: '1.213.800',
+    read: { number: '245161998', date: '2026-12-03', value: 1020000, iva: 193800, taxes: 0, fee: 0, feeIva: 0, total: 1213800 }, match: { via: 'reserva', detail: 'Misma reserva 32197003' } };
+  const nfiles = Object.keys(dfiles).length;
+  ok(/APROBADO o RESERVADO/.test(throws(() => ctx.linkAviaturInvoices('SOL-3', [linkInv], 'compras@p.co'))), 'asociar a una PROCESADO no se puede');
+  eq('ni copia nada si no se puede registrar', Object.keys(dfiles).length, nfiles);
+  eq('asociar una factura ya registrada en otra solicitud: no, y no copia nada', [throws(() => ctx.linkAviaturInvoices('SOL-4', [{ ...linkInv, folderFileId: 'af3', number: '245000999' }], 'compras@p.co')), Object.keys(dfiles).length],
+    ['La factura 245000999 ya está registrada en SOL-2.', nfiles]);
+  const supBefore = cell('SOL-4', 'SOPORTES (JSON)');
+  const lk = ctx.linkAviaturInvoices('SOL-4', [linkInv], 'Compras@P.co');
+  eq('asociar y registrar: va al primer espacio libre', lk.registered, [{ n: 1, number: '245161998', total: 1213800 }]);
+  const sup4 = JSON.parse(cell('SOL-4', 'SOPORTES (JSON)'));
+  const added = sup4.files.filter((f) => f.fromFolder === 'af1');
+  eq('el PDF se copia a la carpeta de la solicitud, con el número como nombre, y queda en sus soportes',
+    [added.length, added[0] && added[0].name, dfiles['copia-af1'] && dfiles['copia-af1'].parent, sup4.files.length], [1, '245161998.pdf', 'fold', JSON.parse(supBefore).files.length + 1]);
+  eq('la carpeta de Aviatur no se toca', [dfiles.af1.parent, dfiles.af1.name], ['d0312', '245161998.pdf']);
+  const lect4 = JSON.parse(cell('SOL-4', 'LECTURA FACTURAS (JSON)'));
+  eq('constancia: de la carpeta, qué archivo y por qué se propuso', [lect4[0].source, lect4[0].folderFileId, lect4[0].match, lect4[0].fileId, lect4[0].edited],
+    ['carpeta', 'af1', { via: 'reserva', detail: 'Misma reserva 32197003' }, 'copia-af1', false]);
+  eq('evento: quién asoció', JSON.parse(cell('SOL-4', 'EVENTOS_JSON')).invoicesLinkedBy.email, 'compras@p.co');
+  eq('las cifras quedan donde siempre', ['# DE FACTURA', 'VALOR PAGADO A AEROLINEA Y/O HOTEL', 'VALOR PAGADO A AVIATUR Y/O IVA', 'TOTAL FACTURA', 'DESGLOSE F1 IVA'].map((x) => cell('SOL-4', x)),
+    [245161998, 1020000, 193800, 1213800, 193800]);
+  ib = ctx.getAviaturInbox();
+  eq('ya asociada: sale de la bandeja', ib.files.map((f) => f.id), ['af3']);
+  ok(/ya se asoció a SOL-4/.test(throws(() => ctx.linkAviaturInvoices('SOL-1', [{ ...linkInv, number: '777777' }], 'compras@p.co'))), 'no se asocia dos veces el mismo archivo');
+  ok(/5 caracteres/.test(throws(() => ctx.omitAviaturInvoice('af3', 'no', 'compras@p.co'))), 'ocultar pide el motivo');
+  ctx.omitAviaturInvoice('af3', 'Es una nota crédito de otra factura', 'Compras@P.co');
+  const om = extraSheets['FACTURAS CARPETA OMITIDAS'];
+  eq('ocultar deja constancia (fecha, archivo, nombre, quién, motivo) y no borra nada', [om.rows.length, om.rows[1][1], om.rows[1][3], om.rows[1][4], !!dfiles.af3], [2, 'af3', 'compras@p.co', 'Es una nota crédito de otra factura', true]);
+  ib = ctx.getAviaturInbox();
+  eq('ocultada: sale de la bandeja', [ib.files.length, ib.omitted], [0, 1]);
+  const realFolder = ctx.DriveApp.getFolderById;
+  ctx.DriveApp.getFolderById = () => { throw new Error('Acceso denegado'); };
+  const off = ctx.getAviaturInbox(true);
+  ctx.DriveApp.getFolderById = realFolder;
+  ok(off.enabled === false && /compartida con la cuenta/.test(off.reason), 'sin acceso a la carpeta, la bandeja lo dice (no revienta)');
+  eq('el registro avisa a la app que el servidor sabe tomar de la carpeta', ctx.getInvoiceRegister('SOL-4').folderInbox, true);
+  ['getAviaturInbox', 'getAviaturInvoicePdf', 'linkAviaturInvoices', 'omitAviaturInvoice'].forEach((a) => ok(adminList.indexOf("'" + a + "'") > -1, a + ' es solo para administradores'));
+  ok(/'linkAviaturInvoices', 'omitAviaturInvoice'\]\.includes\(action\)/.test(gs), 'asociar y ocultar corren bajo el candado (escritura)');
+  ok(/case 'linkAviaturInvoices': result = linkAviaturInvoices\(payload\.requestId, payload\.invoices, currentUserEmail\)/.test(gs), 'quién asocia sale de la sesión');
+  ok(ctx.MED_TASKS_BY_ID.asociar_facturas && ctx.MED_TASKS_BY_ID.asociar_facturas.admin === true, 'la medición tiene la tarea asociar_facturas');
+  ok(!/UrlFetchApp/.test(gs), 'sin salida a internet (#A62)');
+
+  const panel = read('components/InvoiceReviewPanel.tsx');
+  const linkModal = read('components/AviaturLinkModal.tsx');
+  ok(/gasService\.getAviaturInbox/.test(panel) && /<AviaturLinkModal/.test(panel) && /Acción desconocida/.test(panel), 'la barra de facturas trae la carpeta de Aviatur (y con el servidor de antes no aparece)');
+  ok(/useWorkTask\('asociar_facturas'/.test(linkModal) && /linkAviaturInvoices/.test(linkModal) && /No es de esta solicitud/.test(linkModal), 'la ventana mide su tiempo, asocia y deja descartar');
+  ok(/include: ok && via === 'reserva'/.test(linkModal), 'solo la propuesta por reserva viene marcada; la de cédula y fechas la marca el área de compras');
+  ok(!/type="number"/.test(linkModal) && !/type="date"/.test(linkModal) && !/import\(/.test(linkModal + panel + read('utils/invoiceMatch.ts') + read('utils/aviaturInbox.ts')), 'sin type="number" ni type="date", sin cargas bajo demanda');
+  ok(/invoiceRegister\.folderInbox/.test(support) && /<AviaturLinkModal/.test(support), 'Soportes ofrece «Tomar facturas de la carpeta de Aviatur» solo con el servidor nuevo');
+  ok(/<InvoiceFieldsEditor/.test(modal) && /<InvoiceFieldsEditor/.test(linkModal), 'las dos ventanas usan los mismos campos');
 
   if (failures.length) {
     console.error('✗ Lectura de facturas (#A143): ' + failures.length + ' falla(s), ' + passes + ' bien.');
     failures.forEach((f) => console.error('  - ' + f));
     process.exit(1);
   }
-  console.log('✓ Lectura de facturas (#A143): ' + passes + ' comprobaciones — regla gemela, lector con PDF sintéticos (tiquete, hotel, no suma, otro proveedor, sin texto) y registro en la hoja sin sobrescribir.');
+  console.log('✓ Lectura de facturas (#A143, #A144): ' + passes + ' comprobaciones — regla gemela, lector con PDF sintéticos (tiquete, hotel, no suma, otro proveedor, sin texto), registro en la hoja sin sobrescribir y la carpeta de Aviatur (propuesta de solicitud, bandeja, asociar y ocultar).');
 }
 
 // El generador de PDF sintéticos también lo usa la prueba de punta a punta del agente (entorno local).

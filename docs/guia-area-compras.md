@@ -160,6 +160,38 @@ En la hoja quedan, por cada factura, las columnas de siempre y cuatro nuevas con
 IMPUESTOS`, `DESGLOSE F1 CARGO AVIATUR`, `DESGLOSE F1 IVA CARGO AVIATUR`, y así hasta la F6), para que contabilidad lo revise desde la
 hoja. En la lista de soportes, cada PDF registrado muestra en qué factura quedó.
 
+#### Facturas que llegan a la carpeta de Aviatur (#A144)
+
+Las facturas que dejan en la carpeta de Aviatur («Facturas Aviatur» en Drive) ya no hay que bajarlas y subirlas: la plataforma las
+toma de ahí, las lee y **propone a qué solicitud pertenecen**. Tú confirmas.
+
+1. En la barra de arriba del panel aparece **📥 De la carpeta de Aviatur: N por registrar**. Toca **Ver ▼**: la plataforma lee las
+   facturas nuevas y las ordena así:
+   - **Con su solicitud (misma reserva):** el PNR o el voucher del hotel de la factura es el que escribiste en «No. reserva». Es casi
+     seguro. Botón **Revisar y registrar**.
+   - **Por confirmar (misma cédula y fechas):** un pasajero de la factura viaja en esa solicitud y las fechas cuadran, pero puede ser
+     otro viaje de la misma persona. Botón **Confirmar**.
+   - **Sin solicitud segura:** no la encontró o hay varias posibles. Escribe el número de la solicitud y toca **Asociar**, o toca una
+     de las que propone. Si no es de ninguna, **No es de ninguna** la quita de la lista con el motivo que escribas (no se borra de
+     la carpeta).
+   En **Facturas por revisar**, la solicitud que tiene facturas esperando en la carpeta muestra **📥 N facturas en la carpeta**.
+2. Se abre la ventana **Facturas de la carpeta de Aviatur** de esa solicitud, con un resumen (pasajero, ruta, fechas, No. reserva,
+   cotizado), las facturas ya registradas y una ficha por factura, igual a la de «Validar valores»:
+   - **Abrir el PDF ↗** la abre en Drive para compararla.
+   - En verde, *«Misma reserva KQ7TZM»*: viene marcada para registrar. En ámbar, *«Misma cédula … y fechas: confirme que es de esta
+     solicitud»*: **viene sin marcar**; márcala solo si es de esta solicitud.
+   - **No es de esta solicitud** la quita (la plataforma no te la vuelve a proponer para esta solicitud en este equipo).
+   - **＋ Agregar otra factura de la carpeta** muestra todas las que faltan por registrar, con un buscador.
+3. Revisa las cifras y toca **Asociar y registrar N facturas**. La plataforma copia el PDF a los soportes de la solicitud (con el número
+   de la factura como nombre) y registra las cifras con las mismas reglas de «Validar valores». **La carpeta de Aviatur no se toca.**
+
+También desde **Cargar Facturas** de cualquier solicitud: **📥 Tomar facturas de la carpeta de Aviatur**. Si la factura no está en la
+carpeta, súbela en «Soportes» como siempre y usa «Validar valores».
+
+La bandeja muestra las facturas que llegaron a la carpeta desde el 1 de diciembre de 2026 y que no están registradas. Lo que ya
+asociaste, las que se llaman como una factura registrada y las que quitaste con «No es de ninguna» no aparecen. **↻ Buscar facturas
+nuevas** vuelve a mirar la carpeta.
+
 ### 3.6 Cerrar la solicitud (RESERVADO → PROCESADO)
 
 Cuando los soportes post-viaje están listos:

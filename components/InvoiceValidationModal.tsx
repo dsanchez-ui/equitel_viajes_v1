@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { InvoiceRegister, InvoiceToRegister } from '../types';
 import { gasService } from '../services/gasService';
 import { readInvoicePdf, InvoiceReading } from '../utils/invoiceReader';
-import { normalizeInvoice, parseInvoicePesos } from '../utils/invoice';
+import { normalizeInvoice } from '../utils/invoice';
 import { formatCop } from '../utils/money';
 import { todayIsoLocal } from '../utils/birthdate';
 import { useWorkTask } from '../utils/workTime';
-import { DateInput } from './DateInput';
+import { InvoiceFields, EMPTY_INVOICE_FIELDS, invoiceFieldsFrom, readSnapshot, InvoiceFieldsEditor } from './InvoiceFieldsEditor';
 
 /**
  * #A143 — «Validar valores»: lee las facturas subidas a «Soportes» y el área de compras las registra.
@@ -16,7 +16,7 @@ import { DateInput } from './DateInput';
  * Lo que no se pudo leer (otro proveedor, escaneado) queda para escribirlo aquí mismo. El servidor valida de nuevo.
  */
 
-type Fields = { number: string; date: string; value: string; iva: string; taxes: string; fee: string; feeIva: string; total: string };
+type Fields = InvoiceFields;
 
 interface Row {
   fileId: string;
@@ -28,31 +28,8 @@ interface Row {
   include: boolean;
 }
 
-const EMPTY: Fields = { number: '', date: '', value: '', iva: '', taxes: '', fee: '', feeIva: '', total: '' };
-
-function fieldsFrom(r: InvoiceReading): Fields {
-  const money = (n: number | null) => (n === null || n === undefined ? '' : formatCop(n));
-  const has = r.total !== null && r.lines.length > 0;
-  return {
-    number: r.number || '',
-    date: r.date || '',
-    value: has ? money(r.value) : '',
-    iva: has ? money(r.iva) : '',
-    taxes: has ? money(r.taxes) : '',
-    fee: has ? money(r.fee) : '',
-    feeIva: has ? money(r.feeIva) : '',
-    total: money(r.total)
-  };
-}
-
-const MONEY_FIELDS: { key: keyof Fields; label: string; hint?: string }[] = [
-  { key: 'value', label: 'Valor', hint: 'Tarifa de la aerolínea o valor del hotel' },
-  { key: 'iva', label: 'IVA' },
-  { key: 'taxes', label: 'Tasas e impuestos', hint: 'Tasa aeroportuaria y otros' },
-  { key: 'fee', label: 'Cargo de Aviatur' },
-  { key: 'feeIva', label: 'IVA del cargo' },
-  { key: 'total', label: 'Total de la factura' }
-];
+const EMPTY: Fields = EMPTY_INVOICE_FIELDS;
+const fieldsFrom = invoiceFieldsFrom;
 
 interface Props {
   requestId: string;
@@ -124,9 +101,7 @@ export const InvoiceValidationModal: React.FC<Props> = ({ requestId, onClose }) 
       const payload: InvoiceToRegister[] = included.map(r => ({
         fileId: r.fileId,
         ...r.fields,
-        read: r.reading && r.reading.total !== null
-          ? { number: r.reading.number, date: r.reading.date, value: r.reading.value, iva: r.reading.iva, taxes: r.reading.taxes, fee: r.reading.fee, feeIva: r.reading.feeIva, total: r.reading.total }
-          : null
+        read: readSnapshot(r.reading)
       }));
       const res = await gasService.registerInvoices(requestId, payload);
       setDone(res.registered);
@@ -181,8 +156,6 @@ export const InvoiceValidationModal: React.FC<Props> = ({ requestId, onClose }) 
           {!done && rows.map((r, i) => {
             const check = checks[i];
             const slot = slotFor(r.fileId);
-            const other = parseInvoicePesos(r.fields.total) !== null && parseInvoicePesos(r.fields.value) !== null
-              ? (parseInvoicePesos(r.fields.total) as number) - (parseInvoicePesos(r.fields.value) as number) : null;
             return (
               <div key={r.fileId} className={`mt-4 border rounded-lg p-4 ${r.include ? 'border-blue-300 bg-blue-50/30' : 'border-gray-200'}`} data-invoice-row={r.fileId}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,23 +171,7 @@ export const InvoiceValidationModal: React.FC<Props> = ({ requestId, onClose }) 
                   </div>
                 </div>
                 {r.message && <p className="mt-2 text-xs text-amber-800">{r.message}</p>}
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <label className="text-xs text-gray-600">Número de factura
-                    <input className="mt-1 w-full border rounded px-2 py-1 text-sm" value={r.fields.number} onChange={e => setField(r.fileId, 'number', e.target.value)} disabled={saving} data-invoice-field="number" />
-                  </label>
-                  <div className="text-xs text-gray-600">Fecha
-                    <DateInput value={r.fields.date} onChange={iso => setField(r.fileId, 'date', iso)} disabled={saving} className="mt-1 w-full border rounded px-2 py-1 text-sm" />
-                  </div>
-                  {MONEY_FIELDS.map(m => (
-                    <label key={m.key} className="text-xs text-gray-600" title={m.hint}>{m.label}
-                      <input inputMode="numeric" className="mt-1 w-full border rounded px-2 py-1 text-sm text-right" value={r.fields[m.key]}
-                        onChange={e => setField(r.fileId, m.key, e.target.value)} disabled={saving} data-invoice-field={m.key} />
-                    </label>
-                  ))}
-                </div>
-                <div className="mt-2 text-xs text-gray-500">
-                  IVA y demás (columna de siempre): {other !== null && other >= 0 ? '$' + formatCop(other) : '—'}
-                </div>
+                <InvoiceFieldsEditor fields={r.fields} onChange={(k, v) => setField(r.fileId, k, v)} disabled={saving} />
                 {r.include && !check.ok && <p className="mt-2 text-xs text-red-600" data-invoice-error>{check.error}</p>}
               </div>
             );

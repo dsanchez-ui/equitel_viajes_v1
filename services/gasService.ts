@@ -1,5 +1,5 @@
 
-import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, InvoiceRegister, InvoiceToRegister, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, MeasurementInfo, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
+import { ApiResponse, TravelRequest, CostCenterMaster, SupportData, Integrant, Option, CityMaster, MetricsFilters, MetricsResponse, PurchaseStats, PurchaseStatsFilters, InvoiceReview, InvoiceRegister, InvoiceToRegister, AviaturInbox, InvoiceToLink, PassportStatus, BirthdateStatus, PassengerAdminInfo, PolicyApprovalInfo, PolicyNotice, MeasurementInfo, PolicyHeldResponse, MyApprovalsResponse, ApprovalDecisionResult, TripChangeConfig, TripChangeRequestChanges, ChangeControl, OtherUnitChargesInfo } from '../types';
 import { API_BASE_URL } from '../constants';
 import type { WorkEntry, WorkSendResult } from '../utils/workTime';
 
@@ -558,6 +558,37 @@ class GasService {
   /** #A143: registra las facturas validadas en los espacios libres. Devuelve en cuáles quedaron. */
   async registerInvoices(requestId: string, invoices: InvoiceToRegister[]): Promise<{ registered: { n: number; number: string; total: number }[]; register: InvoiceRegister }> {
     const response = await this.runGas('registerInvoices', { requestId, invoices });
+    if (!response.success) throw new Error(response.error);
+    return response.data;
+  }
+
+  /** #A144: las facturas de la carpeta de Aviatur que faltan por registrar. */
+  async getAviaturInbox(refresh = false): Promise<AviaturInbox> {
+    const response = await this.runGas('getAviaturInbox', { refresh });
+    if (!response.success) throw new Error(response.error);
+    return response.data;
+  }
+
+  /** #A144: el PDF de una factura de la carpeta de Aviatur (bytes), para leerlo en el navegador. */
+  async getAviaturInvoicePdf(fileId: string): Promise<Uint8Array> {
+    const response = await this.runGas('getAviaturInvoicePdf', { fileId });
+    if (!response.success) throw new Error(response.error);
+    const bin = atob(String(response.data?.data || ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /** #A144: asocia facturas de la carpeta a una solicitud (copia el PDF a sus soportes) y las registra. */
+  async linkAviaturInvoices(requestId: string, invoices: InvoiceToLink[]): Promise<{ registered: { n: number; number: string; total: number }[]; register: InvoiceRegister }> {
+    const response = await this.runGas('linkAviaturInvoices', { requestId, invoices });
+    if (!response.success) throw new Error(response.error);
+    return response.data;
+  }
+
+  /** #A144: oculta de la bandeja una factura de la carpeta que no es de ninguna solicitud. */
+  async omitAviaturInvoice(fileId: string, reason: string): Promise<{ ok: boolean }> {
+    const response = await this.runGas('omitAviaturInvoice', { fileId, reason });
     if (!response.success) throw new Error(response.error);
     return response.data;
   }
