@@ -159,3 +159,79 @@ Se cambia porque las facturas de Aviatur se pueden leer sin inteligencia artific
 
 Gemini queda como opción para los otros proveedores (§6). El módulo de legalizaciones ([plan-legalizaciones-gastos.md](plan-legalizaciones-gastos.md))
 pide un lector parecido: el extractor de texto de este plan sirve para los PDF con texto.
+
+## 9. Etapa 2: tomar las facturas de la carpeta de Aviatur y encontrar su solicitud (pedido del 11-dic)
+
+**El pedido** (reunión «Revisión Facturas Tiquetes», 11-dic, al aprobar la versión 1). Laura: *«no sé si lo de la factura se pueda desde el
+archivo que te compartí»*. Yurani: *«que lea la factura y de una vez la cargue a la carpetica»*. Hoy Laura baja cada PDF de la carpeta
+donde se lo dejan, lo sube a la solicitud en «Soportes» y después valida. La etapa 2 se ahorra la bajada y la subida: la plataforma toma el
+PDF de la carpeta y propone a qué solicitud pertenece.
+
+**La carpeta** «Facturas Aviatur», que Laura le compartió a David (ID `1zJifr2CcCpmf4uVCaP5Yb3YfupahJ-HI`):
+- La organiza así: `2026 / AVIATUR S.A.S / <mes> / <empresa> / <día>`, más `OTRAS AEROLINEAS`, `HOTEL SAN JORGE` y `GRUPO SLAM`.
+- Alguien deja ahí los PDF y Laura los toma de ahí.
+- Hasta septiembre las ya registradas iban a una subcarpeta «OK Proceso»; **desde octubre no**, así que eso no sirve para saber cuáles
+  faltan.
+- El 11-dic eran 451 PDF (46 MB) del 13-ago al 10-dic: 389 de Aviatur y 62 de otros. **385 de las 389 de Aviatur se llaman como su
+  número de factura** (`245161998.pdf`).
+
+**Con qué se encuentra la solicitud** (las facturas de Aviatur lo traen en el texto):
+- **Tiquete:** `-Reserva: JMMHN6` (el PNR; en LATAM NDC `LA0356823RYTI`, a veces partido en dos), la cédula del pasajero
+  (`CC. 11439463`), la ruta y el centro de costos.
+- **Hotel:** `Voucher : 32203898`, las fechas (`Entrada: 17/11/2026, Salida: 19/11/2026`), el pasajero con su cédula
+  (`(CC) 1136879655`) y la ciudad.
+- **En la plataforma**, Laura escribe en «No RESERVA» el PNR **y también el voucher del hotel** (p. ej. `JP48W5 JP48VP 32203898`). Por eso
+  el voucher de la factura casi siempre está ahí.
+
+**Medición del 11-dic** (`tools/lector-facturas/medir_asociacion.py`, solo lectura). La respuesta correcta es la solicitud donde Laura ya
+escribió ese número de factura; esto da 381 facturas de Aviatur para comparar:
+
+| Cómo la encuentra | Facturas | Acierta | Varias, con la correcta | Se equivoca |
+|---|---|---|---|---|
+| El PNR o el voucher están en «No RESERVA» | 261 (69 %) | 253 | 8 (la original y su cambio tienen el mismo PNR) | **0** |
+| La cédula de un pasajero y las fechas | 89 (23 %) | 78 | 2 | **9** |
+| No la encuentra | 31 (8 %) | — | — | — |
+
+- **Por la reserva no se equivocó nunca.**
+- **Por cédula y fechas se equivocó en 9 de 89.** Fueron viajeros frecuentes con dos viajes cercanos, o un hotel registrado en otra
+  solicitud del mismo viaje. Por eso **la plataforma propone y Laura confirma** (regla 7): la propuesta por cédula se muestra como
+  «probable».
+- **Las que no encuentra** traen un PNR distinto del que escribió Laura (el corto de LATAM NDC, `15486E`) o una cédula de relleno de
+  Aviatur (`CC .564654654654`). Esas, Laura las asocia a mano.
+- **El lector propone las cifras en 366 de las 389** (94 %).
+- **La carpeta estaba al día:** solo 8 facturas de Aviatur sin registrar, y 6 de ellas con la solicitud encontrada.
+
+**Cómo funcionaría** (a confirmar con David antes de construir):
+1. **Bandeja «Facturas de Aviatur por registrar»** en el panel del área de compras, junto a «Listas para cerrar».
+   - El servidor (`Code.gs`, con `DriveApp`, que ya tiene permiso de Drive: no sale a internet ni cambia el manifiesto) lista los PDF
+     de la carpeta.
+   - Quita los que ya tienen su número registrado en alguna solicitud. La misma clave de repetidas de la versión 1, por el nombre del
+     archivo o por lo leído.
+   - El ID de la carpeta va en una propiedad del script (`AVIATUR_INVOICES_FOLDER_ID`).
+2. **La app lee cada PDF en el navegador**, con el mismo lector (sin librerías, #A143). Saca además la reserva, el voucher, las cédulas y
+   las fechas, y propone la solicitud con la regla de arriba (gemela en `Code.gs` para revisarla al registrar):
+   - verde «misma reserva JMMHN6»;
+   - ámbar «misma cédula y fechas, confírmela»;
+   - gris «sin solicitud: elíjala».
+3. **Laura revisa la solicitud y las cifras y toca «Asociar y registrar».** El servidor:
+   - copia el PDF a la carpeta de la solicitud con el número de factura como nombre;
+   - lo agrega a sus soportes (`SOPORTES (JSON)`);
+   - registra las cifras con las mismas validaciones de `registerInvoices`: estado, repetidas, espacios libres.
+   La carpeta de Aviatur **no se toca** (no se mueve ni se borra nada de ella).
+4. Lo de otros proveedores (62) aparece en la bandeja para asociarlo a mano y escribir las cifras, como en la versión 1.
+
+**Cuidados:**
+- **Quién debe tener acceso a la carpeta.** La cuenta con la que corre el web app debe poder leerla. Hoy está compartida con David;
+  revisar con qué cuenta se ejecuta el web app antes de construir.
+- **Facturas que llegan con la solicitud ya cerrada** (PROCESADO): la versión 1 no deja registrarlas. Decidir si la bandeja las muestra
+  aparte.
+- **No es automática del todo, a propósito**: el 2,4 % de las propuestas por cédula serían de otra solicitud.
+
+**Imágenes y pantallazos** (lo que no funcionó en la reunión). Un pantallazo no tiene texto: leerlo pide OCR. Opciones:
+- una librería, que va contra #A108;
+- IA, que va contra #A62;
+- el OCR de Google Drive desde `Code.gs`, que pide activar el servicio avanzado de Drive en el manifiesto y volver a autorizar
+  (cuidado con los activadores, #A62).
+
+Las facturas de Aviatur llegan en PDF con texto y con la etapa 2 no habría que subir nada, así que no se propone. Una vuelta corta, si
+David la quiere: que «Validar valores» muestre también las imágenes subidas, con la imagen al lado, para escribir las cifras ahí mismo.

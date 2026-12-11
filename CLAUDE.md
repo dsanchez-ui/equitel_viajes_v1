@@ -1010,9 +1010,9 @@ autorización) y verificar antes de crear una versión nueva del web app.
     - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
       después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
 - **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): APROBADO el 11-dic** por Yurani y Laura en la reunión «Revisión
-  Facturas Tiquetes» (*«lo lanzo así como está como una versión uno»*). La rama se unió a `main` y **el frontend se publicó el 11-dic**.
-  **Falta que David pegue `Code.gs` y cree la versión nueva del web app**: hasta entonces «Soportes» no muestra «Validar valores» (con el
-  servidor de antes no cambia nada). Laura empieza a usarlo ese día. Plan, decisiones y medición:
+  Facturas Tiquetes» (*«lo lanzo así como está como una versión uno»*). **DESPLEGADO el 11-dic:** frontend `cd073036` y David pegó
+  `Code.gs` y publicó la versión nueva (verificado: el web app publica `getInvoiceRegister`, `getInvoicePdf` y `registerInvoices`). Laura
+  empieza a usarlo ese día; David les avisó por el chat de la reunión. Plan, decisiones y medición:
   [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en `BUG_REPORT.md` #A143.
   - **Después:** avisarle a la contadora (columnas `DESGLOSE F<n> …`). Revisar en la constancia `LECTURA FACTURAS (JSON)` cuánto corrige
     Laura lo leído (`edited`).
@@ -1020,8 +1020,10 @@ autorización) y verificar antes de crear una versión nueva del web app.
     un permiso nuevo en el manifiesto), y las facturas de Aviatur llegan en PDF con texto: no se hizo.
   - **Etapa 2 (pedido de Yurani y Laura del 11-dic): leer las facturas de la carpeta de Aviatur** («Facturas Aviatur», compartida por Laura:
     `2026 / AVIATUR S.A.S / <mes> / <empresa> / <día>`; las que Laura ya registró van a la subcarpeta «OK Proceso») **y asociar cada una a su
-    solicitud** por el voucher o la reserva que Laura escribe en `No RESERVA`, la cédula del pasajero y las fechas. Diseño y medición: §9 del
-    plan. Preguntar a David antes de construirla.
+    solicitud** por el voucher o la reserva que Laura escribe en `No RESERVA`, la cédula del pasajero y las fechas. **Medido el 11-dic con
+    las 451 facturas de la carpeta:** por la reserva encuentra el 69 % sin equivocarse nunca; por cédula y fechas otro 23 %, con 9 errores
+    de 89 (por eso Laura confirma); el 8 % no la encuentra. Diseño, cifras y cuidados: §9 del plan; repetir con
+    `tools/lector-facturas/medir_asociacion.py --salida <fuera del repo>`. **Preguntar a David antes de construirla.**
   - **Medir con más facturas reales** (la red a Drive iba lenta el 9-dic):
     `python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida <carpeta fuera del repo>` las baja de a 8 y deja `lista.json`; después,
     `node tools/lector-facturas/medir-ts.cjs <esa carpeta>` corre el lector de la app y compara con lo que escribió Laura.
