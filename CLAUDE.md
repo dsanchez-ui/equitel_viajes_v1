@@ -1009,16 +1009,19 @@ autorización) y verificar antes de crear una versión nueva del web app.
       Olave mientras su H e I dicen Álvaro.
     - **Para David:** si Kelly y Alejandra deben quedar con Álvaro, primero ponerle a Álvaro como aprobador a las dos (Ed. Masiva) y
       después correr el menú 4. Yesid quedó bien: el menú 4 no lo toca.
-- **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): construido y probado, ESPERA LA APROBACIÓN DE YURANI.** Vive en la
-  rama `wip/a143-lectura-facturas`, no en `main`: David decidió no desplegarlo por ahora (10-dic). Para ella: la infografía de una hoja
-  `docs/infografia-lectura-facturas.pdf` (fuente: el `.html`). Le pregunta dos cosas: si se aprueba, y si se queda la forma nueva de las
-  facturas de hotel con consumos. Si aprueba: unir la rama a `main` (`git merge`), `npm run verify`, David pega `Code.gs` y crea la versión
-  nueva, y después el push. Plan, decisiones y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en
-  `BUG_REPORT.md` #A143.
-  - **Orden:** David pega `Code.gs` y crea la versión nueva del web app; después, el push. Las dos combinaciones funcionan: con el servidor de
-    antes, «Soportes» no muestra el botón.
-  - **Después:** avisarle a Laura (guía del área de compras §3.5) y a la contadora (columnas `DESGLOSE F<n> …`). Revisar en la constancia
-    `LECTURA FACTURAS (JSON)` cuánto corrige Laura lo leído (`edited`).
+- **#A143 (lectura de facturas, «Validar valores»; pedido de Yurani): APROBADO el 11-dic** por Yurani y Laura en la reunión «Revisión
+  Facturas Tiquetes» (*«lo lanzo así como está como una versión uno»*). La rama se unió a `main` y **el frontend se publicó el 11-dic**.
+  **Falta que David pegue `Code.gs` y cree la versión nueva del web app**: hasta entonces «Soportes» no muestra «Validar valores» (con el
+  servidor de antes no cambia nada). Laura empieza a usarlo ese día. Plan, decisiones y medición:
+  [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md); detalle en `BUG_REPORT.md` #A143.
+  - **Después:** avisarle a la contadora (columnas `DESGLOSE F<n> …`). Revisar en la constancia `LECTURA FACTURAS (JSON)` cuánto corrige
+    Laura lo leído (`edited`).
+  - **Un pantallazo (imagen) no se lee** (se probó en la reunión): no tiene texto. Leerlo pediría OCR (librería o IA, o el OCR de Drive con
+    un permiso nuevo en el manifiesto), y las facturas de Aviatur llegan en PDF con texto: no se hizo.
+  - **Etapa 2 (pedido de Yurani y Laura del 11-dic): leer las facturas de la carpeta de Aviatur** («Facturas Aviatur», compartida por Laura:
+    `2026 / AVIATUR S.A.S / <mes> / <empresa> / <día>`; las que Laura ya registró van a la subcarpeta «OK Proceso») **y asociar cada una a su
+    solicitud** por el voucher o la reserva que Laura escribe en `No RESERVA`, la cédula del pasajero y las fechas. Diseño y medición: §9 del
+    plan. Preguntar a David antes de construirla.
   - **Medir con más facturas reales** (la red a Drive iba lenta el 9-dic):
     `python3 -E -P tools/lector-facturas/medir_p0.py --viva --salida <carpeta fuera del repo>` las baja de a 8 y deja `lista.json`; después,
     `node tools/lector-facturas/medir-ts.cjs <esa carpeta>` corre el lector de la app y compara con lo que escribió Laura.

@@ -4840,8 +4840,12 @@ impuestos y demás»*). Decisiones de David (4-dic):
 - con el clic de Laura: *«le dé clic a validar valores, le aparezcan los valores de cada factura y ella rectifique, de forma que no sea a
   ciegas»*.
 
-Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). · **Estado:** en la rama `wip/a143-lectura-facturas`,
-**espera la aprobación de Yurani** (David, 10-dic: no se despliega por ahora). Infografía para ella: `docs/infografia-lectura-facturas.pdf`.
+Plan y medición: [docs/plan-lectura-facturas.md](docs/plan-lectura-facturas.md). · **Estado:** **aprobado por Yurani y Laura en la reunión
+del 11-dic** («Revisión Facturas Tiquetes»: *«lo lanzo así como está como una versión uno»* — *«sí, sí»*). Laura lo usa desde ese día. En la
+reunión se leyó bien una factura real de hotel ($360.000 + $68.400 = $428.400, confirmada por Laura); un pantallazo (imagen) no se lee: no
+tiene texto (§6 del plan). Infografía: `docs/infografia-lectura-facturas.pdf`. **Frontend publicado el 11-dic**; falta que David pegue `Code.gs`
+y cree la versión nueva (hasta entonces «Soportes» no muestra el botón). La etapa 2 (leer de la carpeta de Aviatur y asociar cada factura a su
+solicitud) está en §9 del plan.
 
 **Síntoma:** el área de compras escribía a mano en la hoja cada factura (número, fecha, valor, IVA y total; seis espacios por solicitud),
 copiándola del PDF que ya había subido a «Soportes». Con 907 facturas escritas desde abril, se colaban errores: por ejemplo, SOL-000437
